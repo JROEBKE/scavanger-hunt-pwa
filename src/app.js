@@ -22,6 +22,8 @@ import {
 } from "./participant-view.js";
 import { createElapsedTicker, syncElapsedTicker } from "./elapsed-ticker.js";
 import { CameraScannerError, createCameraScanner } from "./camera-scanner.js";
+import { createStatusNotification } from "./status-notification.js";
+import { getSuccessfulEventMessage } from "./participant-notifications.js";
 import {
   createResultPngBlob,
   downloadResultPng,
@@ -29,21 +31,19 @@ import {
 } from "./result-export.js";
 
 const elements = {
-  status: document.querySelector("#status"),
+  notification: document.querySelector("#notification"),
   welcomeView: document.querySelector("#welcome-view"),
   startPrompt: document.querySelector("#start-prompt"),
   runningView: document.querySelector("#running-view"),
   completedView: document.querySelector("#completed-view"),
   raceName: document.querySelector("#race-name"),
   participantRaceId: document.querySelector("#participant-race-id"),
-  participantStatus: document.querySelector("#participant-status"),
   elapsedDuration: document.querySelector("#elapsed-duration"),
   completedCount: document.querySelector("#completed-count"),
   timeLimitWarning: document.querySelector("#time-limit-warning"),
   stationOverview: document.querySelector("#station-overview"),
   scanHistory: document.querySelector("#scan-history"),
-  completedRaceName: document.querySelector("#completed-race-name"),
-  completedStatus: document.querySelector("#completed-status"),
+  completedTitle: document.querySelector("#completed-title"),
   finalDuration: document.querySelector("#final-duration"),
   finalCount: document.querySelector("#final-count"),
   startTime: document.querySelector("#start-time"),
@@ -51,6 +51,8 @@ const elements = {
   completedTimeLimit: document.querySelector("#completed-time-limit"),
   completedStationOverview: document.querySelector("#completed-station-overview"),
   completedScanHistory: document.querySelector("#completed-scan-history"),
+  runningHistoryDetails: document.querySelector("#scan-history-details"),
+  completedHistoryDetails: document.querySelector("#completed-history-details"),
   scannerDialog: document.querySelector("#scanner-dialog"),
   scannerVideo: document.querySelector("#scanner-video"),
   scannerStatus: document.querySelector("#scanner-status"),
@@ -66,11 +68,8 @@ function initializeStaticText() {
     ["#scan-running", strings.scanButton],
     ["#elapsed-label", strings.elapsedTime],
     ["#station-overview-title", strings.stationOverview],
-    ["#scan-history-title", strings.scanHistory],
-    ["#completed-title", strings.raceCompleted],
     ["#final-duration-label", strings.totalDurationLabel],
     ["#completed-stations-title", strings.stationOverview],
-    ["#completed-history-title", strings.scanHistory],
     ["#download-result", strings.resultDownload],
     ["#share-result", strings.resultShare],
     ["#reset-running", strings.resetButton],
@@ -94,7 +93,9 @@ function initializeStaticText() {
 
 let activeSession = null;
 let publishedConfig = null;
-let exceededWarningShown = false;
+const statusNotification = createStatusNotification({
+  element: elements.notification
+});
 
 const elapsedTicker = createElapsedTicker({
   onTick: renderLiveTimer
@@ -117,10 +118,10 @@ const scanner = createCameraScanner({
 });
 
 function setStatus(message) {
-  elements.status.textContent = message;
   if (elements.scannerDialog.open && message) {
     elements.scannerStatus.textContent = message;
   }
+  statusNotification.show(message);
 }
 
 function createTextElement(tagName, text, className = "") {
@@ -183,7 +184,7 @@ function renderHistory(container, history) {
   }
 }
 
-function renderTimeLimit(target, timeLimit, elapsedMs, completed = false) {
+function renderTimeLimit(target, timeLimit, completed = false) {
   if (!timeLimit) {
     target.hidden = true;
     target.textContent = "";
@@ -196,10 +197,6 @@ function renderTimeLimit(target, timeLimit, elapsedMs, completed = false) {
     target.textContent = strings.maximumExceeded;
     target.classList.add("status-warning");
     target.classList.remove("status-success");
-    if (!exceededWarningShown && !completed) {
-      setStatus(strings.maximumExceeded);
-    }
-    exceededWarningShown = true;
     return;
   }
 
@@ -210,9 +207,6 @@ function renderTimeLimit(target, timeLimit, elapsedMs, completed = false) {
     : strings.maximumRemaining(formatDuration(
       Math.max(0, timeLimit.remainingMs ?? 0)
     ));
-  if (elapsedMs === 0) {
-    exceededWarningShown = false;
-  }
 }
 
 function renderLiveTimer(elapsedMs) {
@@ -225,8 +219,7 @@ function renderLiveTimer(elapsedMs) {
   const model = createParticipantViewModel(activeSession, Date.now());
   renderTimeLimit(
     elements.timeLimitWarning,
-    model.timeLimit,
-    elapsedMs
+    model.timeLimit
   );
 }
 
@@ -242,7 +235,6 @@ function renderParticipant() {
   }
 
   if (model.view === "running") {
-    elements.participantStatus.textContent = strings.raceRunning;
     elements.raceName.textContent = model.raceName;
     elements.participantRaceId.textContent = strings.raceIdentifier(model.raceId);
     elements.elapsedDuration.textContent =
@@ -255,16 +247,14 @@ function renderParticipant() {
     renderHistory(elements.scanHistory, model.history);
     renderTimeLimit(
       elements.timeLimitWarning,
-      model.timeLimit,
-      model.elapsedMs
+      model.timeLimit
     );
     syncElapsedTicker(elapsedTicker, activeSession);
     return;
   }
 
   elapsedTicker.stop();
-  elements.completedStatus.textContent = strings.raceCompleted;
-  elements.completedRaceName.textContent = model.raceName;
+  elements.completedTitle.textContent = model.raceName;
   elements.finalDuration.textContent = formatDuration(model.elapsedMs);
   elements.finalCount.textContent = strings.completedStationCount(
     model.progress.completed,
@@ -281,7 +271,6 @@ function renderParticipant() {
   renderTimeLimit(
     elements.completedTimeLimit,
     model.timeLimit,
-    model.elapsedMs,
     true
   );
 }
@@ -335,6 +324,11 @@ async function processQrPayload(payload) {
 
   try {
     if (activeSession && activeSession.status !== "not_started") {
+      const previousIntermediateCount = activeSession.completedStations.filter(
+        (stationId) => activeSession.configuration.stations.find(
+          (station) => station.id === stationId
+        )?.kind === "station"
+      ).length;
       const result = await processStationQr({
         payload,
         session: activeSession,
@@ -343,9 +337,17 @@ async function processQrPayload(payload) {
       if (result.changed) {
         await saveParticipantSession(result.session);
         activeSession = result.session;
-        setStatus(result.session.status === "completed"
-          ? strings.completed
-          : strings.scanSucceeded);
+        const station = result.session.configuration.stations.find(
+          (item) => item.id === parsed.stationIdentifier
+        );
+        const message = getSuccessfulEventMessage({
+          result,
+          station,
+          previousIntermediateCount
+        });
+        if (message) {
+          setStatus(message);
+        }
         renderParticipant();
       } else {
         const startId = activeSession.configuration.stations.find(
@@ -371,9 +373,18 @@ async function processQrPayload(payload) {
     });
     await saveParticipantSession(result.session);
     activeSession = result.session;
-    exceededWarningShown = false;
     renderParticipant();
-    setStatus(strings.raceStarted);
+    const startStation = result.session.configuration.stations.find(
+      (station) => station.kind === "start"
+    );
+    const message = getSuccessfulEventMessage({
+      result,
+      station: startStation,
+      previousIntermediateCount: 0
+    });
+    if (message) {
+      setStatus(message);
+    }
     return true;
   } catch (error) {
     const message = error.code === "config-unavailable"
@@ -431,13 +442,26 @@ async function resetRace() {
   try {
     await resetParticipantSession();
     activeSession = null;
-    exceededWarningShown = false;
     elapsedTicker.stop();
     renderParticipant();
     setStatus(strings.startScanPrompt);
   } catch {
     setStatus(strings.storageResetError);
   }
+}
+
+function updateHistorySummary(details) {
+  details.querySelector("summary").textContent = details.open
+    ? strings.scanHistoryHide
+    : strings.scanHistoryShow;
+}
+
+for (const details of [
+  elements.runningHistoryDetails,
+  elements.completedHistoryDetails
+]) {
+  details.addEventListener("toggle", () => updateHistorySummary(details));
+  updateHistorySummary(details);
 }
 
 async function exportResult(share) {
@@ -483,7 +507,6 @@ document.querySelector("#share-result").addEventListener("click", () => {
 initializeStaticText();
 
 async function initializeParticipant() {
-  setStatus(strings.loadingStatus);
   try {
     const storedSession = await loadParticipantSession();
     if (storedSession) {
@@ -493,14 +516,9 @@ async function initializeParticipant() {
       } else {
         activeSession = storedSession;
         renderParticipant();
-        setStatus(activeSession.status === "completed"
-          ? strings.completedSessionRestored
-          : activeSession.status === "not_started"
-            ? strings.startScanPrompt
-            : strings.sessionRestored);
       }
     } else {
-      setStatus(strings.startScanPrompt);
+      elements.startPrompt.textContent = strings.startScanPrompt;
     }
   } catch {
     setStatus(strings.storageLoadError);

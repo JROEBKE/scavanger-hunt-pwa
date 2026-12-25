@@ -1,4 +1,4 @@
-const CACHE_NAME = "schnitzeljagd-shell-v8";
+const CACHE_NAME = "schnitzeljagd-shell-v9";
 const SHELL_URLS = [
   "./",
   "./index.html",
@@ -22,6 +22,8 @@ const SHELL_URLS = [
   "./src/race-engine.js",
   "./src/elapsed-ticker.js",
   "./src/camera-scanner.js",
+  "./src/status-notification.js",
+  "./src/participant-notifications.js",
   "./src/result-export.js",
   "./src/participant-store.js",
   "./vendor/jsQR.js",

@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 
 import { createCameraScanner } from "../src/camera-scanner.js";
 import {
@@ -13,6 +14,9 @@ import {
   shareResultOrDownload
 } from "../src/result-export.js";
 import { getStationProgress } from "../src/race-state.js";
+import { createStatusNotification } from "../src/status-notification.js";
+import { getSuccessfulEventMessage } from "../src/participant-notifications.js";
+import { strings } from "../src/ui/strings.js";
 
 function createSession(status = "running") {
   const configuration = {
@@ -65,6 +69,95 @@ function fakeStream() {
     stream: { getTracks: () => tracks }
   };
 }
+
+test("success messages are emitted only for changed and completed race events", () => {
+  const changedResult = { changed: true, session: { status: "running" } };
+  assert.equal(getSuccessfulEventMessage({
+    result: changedResult,
+    station: { kind: "start" },
+    previousIntermediateCount: 0
+  }), "Die Jagd beginnt!");
+  assert.equal(getSuccessfulEventMessage({
+    result: changedResult,
+    station: { kind: "station", number: 1 },
+    previousIntermediateCount: 0
+  }), "Station 1 geschafft!");
+  assert.equal(getSuccessfulEventMessage({
+    result: changedResult,
+    station: { kind: "station", number: 4 },
+    previousIntermediateCount: 3
+  }), "Station 4 gescannt. Weiter so!");
+  assert.equal(getSuccessfulEventMessage({
+    result: { changed: true, session: { status: "completed" } },
+    station: { kind: "finish" },
+    previousIntermediateCount: 2
+  }), "Ziel erreicht!");
+  assert.equal(getSuccessfulEventMessage({
+    result: changedResult,
+    station: { kind: "finish" },
+    previousIntermediateCount: 2
+  }), null);
+  assert.equal(getSuccessfulEventMessage({
+    result: { changed: false, session: { status: "running" } },
+    station: { kind: "station", number: 1 },
+    previousIntermediateCount: 0
+  }), null);
+});
+
+test("status notification replaces prior content and dismisses after ten seconds", () => {
+  const tasks = new Map();
+  let nextId = 0;
+  let now = 0;
+  const element = { textContent: "", hidden: true };
+  const notification = createStatusNotification({
+    element,
+    setTimeoutImpl(callback, delay) {
+      const id = ++nextId;
+      tasks.set(id, { callback, at: now + delay });
+      return id;
+    },
+    clearTimeoutImpl(id) {
+      tasks.delete(id);
+    }
+  });
+  const advance = (duration) => {
+    now += duration;
+    for (const [id, task] of tasks) {
+      if (task.at <= now) {
+        tasks.delete(id);
+        task.callback();
+      }
+    }
+  };
+
+  notification.show(strings.startSuccess);
+  advance(9000);
+  notification.show(strings.firstStationSuccess(1));
+  assert.equal(notification.message, "Station 1 geschafft!");
+  advance(9999);
+  assert.equal(notification.visible, true);
+  advance(1);
+  assert.equal(notification.visible, false);
+  assert.equal(element.textContent, "");
+  assert.equal(tasks.size, 0);
+});
+
+test("participant markup keeps histories collapsed and legal links in its footer", async () => {
+  const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
+  const app = await readFile(new URL("../src/app.js", import.meta.url), "utf8");
+  assert.match(html, /<details id="scan-history-details"/);
+  assert.match(html, /<details id="completed-history-details"/);
+  assert.doesNotMatch(html, /<details[^>]*\sopen(?:\s|>)/);
+  assert.match(html, /<footer class="site-footer">[\s\S]*href="\.\/privacy\.html">Datenschutz/);
+  assert.match(html, /<footer class="site-footer">[\s\S]*href="\.\/imprint\.html">Impressum/);
+  assert.doesNotMatch(html, /href="\.\/admin\.html"/);
+  assert.equal((html.match(/id="reset-running"/g) ?? []).length, 1);
+  assert.equal((html.match(/id="notification"/g) ?? []).length, 1);
+  assert.match(html, /id="notification"[^>]*role="status"[^>]*aria-live="polite"/);
+  assert.doesNotMatch(html, /Schnitzeljagd abgeschlossen!/);
+  const restorationLogic = app.slice(app.indexOf("async function initializeParticipant()"));
+  assert.doesNotMatch(restorationLogic, /getSuccessfulEventMessage/);
+});
 
 test("view model selects not-started, running, and completed views", () => {
   assert.equal(createParticipantViewModel(null).view, "not-started");

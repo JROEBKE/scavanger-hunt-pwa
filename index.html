@@ -10,17 +10,13 @@
     <link rel="stylesheet" href="./styles.css">
   </head>
   <body>
-    <header class="site-header">
-      <p class="site-title">Schnitzeljagd</p>
-      <nav aria-label="Rechtliche Informationen">
-        <a href="./admin.html">Administration</a>
-        <a href="./privacy.html">Datenschutz</a>
-        <a href="./imprint.html">Impressum</a>
-      </nav>
-    </header>
-    <main id="main-content">
-      <p id="status" role="status" aria-live="polite">Konfiguration wird geladen…</p>
-      <section id="welcome-view" aria-labelledby="app-heading">
+  <header class="site-header">
+    <p class="site-title">Schnitzeljagd</p>
+  </header>
+  <main id="main-content">
+    <div id="notification" class="participant-notification" role="status"
+      aria-live="polite" aria-atomic="true" hidden></div>
+    <section id="welcome-view" aria-labelledby="app-heading">
         <h1 id="app-heading"></h1>
         <p id="welcome-explanation"></p>
         <p id="start-prompt">Scanne den ersten QR-Code, um loszulegen.</p>
@@ -28,7 +24,6 @@
       </section>
 
       <section id="running-view" class="participant-view" aria-labelledby="running-title" hidden>
-        <p id="participant-status" class="eyebrow"></p>
         <h1 id="running-title"><span id="race-name"></span></h1>
         <p id="participant-race-id" class="muted-text"></p>
         <section class="progress-card" aria-label="Fortschritt">
@@ -41,22 +36,24 @@
         <p id="time-limit-warning" class="status-banner" role="status" hidden></p>
         <div class="participant-actions">
           <button id="scan-running" class="primary-button" type="button"></button>
-          <button id="reset-running" class="danger-button" type="button"></button>
         </div>
         <section class="participant-section" aria-labelledby="station-overview-title">
           <h2 id="station-overview-title"></h2>
           <ol id="station-overview" class="station-overview"></ol>
         </section>
         <section class="participant-section" aria-labelledby="scan-history-title">
-          <h2 id="scan-history-title"></h2>
-          <ol id="scan-history" class="scan-history"></ol>
+          <details id="scan-history-details" class="history-details">
+            <summary id="scan-history-title"></summary>
+            <ol id="scan-history" class="scan-history"></ol>
+          </details>
         </section>
+        <div class="participant-secondary-actions">
+          <button id="reset-running" class="danger-button" type="button"></button>
+        </div>
       </section>
 
       <section id="completed-view" class="participant-view" aria-labelledby="completed-title" hidden>
-        <p id="completed-status" class="eyebrow"></p>
         <h1 id="completed-title"></h1>
-        <h2 id="completed-race-name"></h2>
         <section class="progress-card" aria-label="Ergebnis">
           <div>
             <p id="final-duration-label" class="eyebrow"></p>
@@ -72,8 +69,10 @@
           <ol id="completed-station-overview" class="station-overview"></ol>
         </section>
         <section class="participant-section" aria-labelledby="completed-history-title">
-          <h2 id="completed-history-title"></h2>
-          <ol id="completed-scan-history" class="scan-history"></ol>
+          <details id="completed-history-details" class="history-details">
+            <summary id="completed-history-title"></summary>
+            <ol id="completed-scan-history" class="scan-history"></ol>
+          </details>
         </section>
         <div class="participant-actions">
           <button id="download-result" class="primary-button" type="button"></button>
@@ -100,6 +99,12 @@
         </div>
       </dialog>
     </main>
+    <footer class="site-footer">
+      <nav aria-label="Rechtliche Informationen">
+        <a href="./privacy.html">Datenschutz</a>
+        <a href="./imprint.html">Impressum</a>
+      </nav>
+    </footer>
     <noscript>
       <p>Diese Anwendung benötigt JavaScript.</p>
     </noscript>

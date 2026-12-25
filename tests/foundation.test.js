@@ -40,13 +40,14 @@ test("administration exposes Phase 2B generation and downloads", async () => {
   assert.match(html, /Noch keine Schnitzeljagd generiert/);
 });
 
-test("participant page exposes minimal race engine status elements", async () => {
+test("participant page exposes race controls and accessible notification region", async () => {
   const html = await readFile(
     new URL("../index.html", import.meta.url),
     "utf8"
   );
   assert.match(html, /id="participant-race-id"/);
-  assert.match(html, /id="participant-status"/);
+  assert.match(html, /id="notification"[^>]*role="status"/);
+  assert.match(html, /aria-live="polite"/);
   assert.match(html, /id="completed-count"/);
   assert.match(html, /id="elapsed-duration"/);
   assert.match(html, /id="reset-running"/);
@@ -78,9 +79,11 @@ test("service worker cache is versioned and activates immediately", async () => 
     new URL("../sw.js", import.meta.url),
     "utf8"
   );
-  assert.match(serviceWorker, /schnitzeljagd-shell-v8/);
+  assert.match(serviceWorker, /schnitzeljagd-shell-v9/);
   assert.match(serviceWorker, /src\/participant-view\.js/);
   assert.match(serviceWorker, /src\/camera-scanner\.js/);
+  assert.match(serviceWorker, /src\/status-notification\.js/);
+  assert.match(serviceWorker, /src\/participant-notifications\.js/);
   assert.match(serviceWorker, /src\/result-export\.js/);
   assert.match(serviceWorker, /vendor\/jsQR\.js/);
   assert.match(serviceWorker, /skipWaiting/);
