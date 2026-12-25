@@ -1,30 +1,49 @@
 {
   "schemaVersion": "1.0",
-  "raceId": "example-race-2026",
-  "name": "Beispiel-Schnitzeljagd",
-  "isSample": true,
-  "maxDurationMinutes": null,
+  "raceId": "r_jwGm2gOHNLLov5iltDIl0w",
+  "name": "Beispiel-Schnitzeljagd A",
+  "isSample": false,
+  "maxDurationMinutes": 5,
   "stations": [
     {
-      "id": "start",
+      "id": "start_xfYLsH8Kmff5OCoe8t_g6w",
       "kind": "start",
+      "number": 0,
       "name": "Start",
       "description": "Beginne hier die Beispielrunde.",
-      "secretCommitment": "0000000000000000000000000000000000000000000000000000000000000000"
+      "secretCommitment": "6e3741ab9e2637f94cca86ba720585d2666df706a96aa1cd306b4aa463b829fe"
     },
     {
-      "id": "station-1",
+      "id": "station_yyDJT6lqqWw4XumSuMqDIw",
       "kind": "station",
+      "number": 1,
       "name": "Station 1",
       "description": "Dies ist eine beispielhafte Station.",
-      "secretCommitment": "1111111111111111111111111111111111111111111111111111111111111111"
+      "secretCommitment": "8a86ffe4d78ddf3b73e9a95cf2e7be144ce5c9a8147ea537f8e4a9cc1f4ec790"
     },
     {
-      "id": "finish",
+      "id": "station_AcwNatLDwmOuFK-Hkv_Yyg",
+      "kind": "station",
+      "number": 2,
+      "name": "Station 2",
+      "description": "",
+      "secretCommitment": "87e2f9a5b542650f1f2112c9fe4dad57e2cc31fe6ab248396d5fe62a35250277"
+    },
+    {
+      "id": "station_jFCno8h2C4Fkf5dWc5jcSg",
+      "kind": "station",
+      "number": 3,
+      "name": "Station 3",
+      "description": "Lore ipsum sum",
+      "secretCommitment": "01053480484da3888cc2c40da20b14abdea90b07438661a692fc4afd6d293faa"
+    },
+    {
+      "id": "finish_bzrvtSaDtXvu9eUVu76r2g",
       "kind": "finish",
-      "name": "Ziel",
-      "description": "Hier endet die Beispielrunde.",
-      "secretCommitment": "2222222222222222222222222222222222222222222222222222222222222222"
+      "number": 4,
+      "name": "Ziel Finale",
+      "description": "Hier endet die Beispielrunde. JUHU",
+      "secretCommitment": "318daeed4892946ffd63bad12fae619e8747e8f6cb383e67d02fe3be42990b4b"
     }
   ]
 }
