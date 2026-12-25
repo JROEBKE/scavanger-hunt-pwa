@@ -1,41 +1,49 @@
 {
   "schemaVersion": "1.0",
-  "raceId": "r_GYHAditlm93iq11lsoJPZQ",
+  "raceId": "r_v6dzi8y7PBGlCy63kFe2Lg",
   "name": "Beispiel-Schnitzeljagd A",
   "isSample": false,
-  "maxDurationMinutes": 5,
+  "maxDurationMinutes": 10,
   "stations": [
     {
-      "id": "start_jjJqfJOJY8vzIow0_gGd4g",
+      "id": "start_huuSvgZ7xJxiBApxjAknSQ",
       "kind": "start",
       "number": 0,
       "name": "Start",
       "description": "Beginne hier die Beispielrunde.",
-      "secretCommitment": "16a2e20e643f403800b65c77223072b641d308d88115d1a460f87078fdbead42"
+      "secretCommitment": "9154e32e8cc1b89c349ab8ce4ebbf4f266a60c3af2c4419341224ca9f44b0137"
     },
     {
-      "id": "station_7kotKTQT2Gf_I82lxIA7vA",
+      "id": "station_ZwezELrnbBLYQECEtfgS0A",
       "kind": "station",
       "number": 1,
       "name": "Station 1",
       "description": "Zwischenstation",
-      "secretCommitment": "c8bc90c29dfa77fbafe8fbab85ffd9464d0dc4225bfbeee2aed2294bd8707fe6"
+      "secretCommitment": "f08136e2147d0f2709377ff5980e1642be4a42fccd3db897286f323efbc6034e"
     },
     {
-      "id": "station_oYRRq-C4nwr5e7pGHH5T_A",
+      "id": "station_fL9A-2_zUoE6CQHMPl45fg",
       "kind": "station",
       "number": 2,
       "name": "Station 2",
-      "description": "2",
-      "secretCommitment": "7479f9cfedbbecbd0decfa9c5d3e2f664b41e50e9756202eab27419b94d51eee"
+      "description": "2te Station",
+      "secretCommitment": "6b3fad5bfa82a46390e2d6b1a72a9843614184e83cccd2bd6e4ca4018a96e02d"
     },
     {
-      "id": "finish_jp7GNx6eV-a6-OaLciMKNQ",
-      "kind": "finish",
+      "id": "station_oW3fj7bGVpL0MY8UZErOMQ",
+      "kind": "station",
       "number": 3,
+      "name": "Station 3",
+      "description": "3tes Wunder",
+      "secretCommitment": "327bddd955ebc38eea653fc42ca0a65b10b0ed40122f453d952c68427c72b8a7"
+    },
+    {
+      "id": "finish_sTDstUiSSpd3m3voruzEDA",
+      "kind": "finish",
+      "number": 4,
       "name": "Ziel Final",
       "description": "Hier endet die Beispielrunde.",
-      "secretCommitment": "c590b5df80ea08eea36c4dd69ea307dfd07c2f4f6d0ed8478a93bfca6143f7c1"
+      "secretCommitment": "2e0ea96d4fc5ca888c98aa830acb83905254df74efefe264e58db639006ca303"
     }
   ]
 }
