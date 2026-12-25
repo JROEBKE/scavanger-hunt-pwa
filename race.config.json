@@ -1,41 +1,41 @@
 {
   "schemaVersion": "1.0",
-  "raceId": "r_Ewx6TM6vDh380Jaokkjl1g",
+  "raceId": "r_GYHAditlm93iq11lsoJPZQ",
   "name": "Beispiel-Schnitzeljagd A",
   "isSample": false,
   "maxDurationMinutes": 5,
   "stations": [
     {
-      "id": "start_aEtFcFYPDIsjqIoZh7RYxQ",
+      "id": "start_jjJqfJOJY8vzIow0_gGd4g",
       "kind": "start",
       "number": 0,
       "name": "Start",
       "description": "Beginne hier die Beispielrunde.",
-      "secretCommitment": "b86168f9a33747782dc508a2c0cc2fcfd2906d755aa671cdec848e445aa411c0"
+      "secretCommitment": "16a2e20e643f403800b65c77223072b641d308d88115d1a460f87078fdbead42"
     },
     {
-      "id": "station_rrfwmEhvmt3DaOpbgsxSGw",
+      "id": "station_7kotKTQT2Gf_I82lxIA7vA",
       "kind": "station",
       "number": 1,
       "name": "Station 1",
       "description": "Zwischenstation",
-      "secretCommitment": "4de879dbe168ae0e0031df3b2ef979bcab470585624bb59968840427f771407d"
+      "secretCommitment": "c8bc90c29dfa77fbafe8fbab85ffd9464d0dc4225bfbeee2aed2294bd8707fe6"
     },
     {
-      "id": "station_LBIWmCGC5IQhDg7FdrSs9g",
+      "id": "station_oYRRq-C4nwr5e7pGHH5T_A",
       "kind": "station",
       "number": 2,
       "name": "Station 2",
       "description": "2",
-      "secretCommitment": "b8edc397ba2043aa025f193f00e31663c5a13964f4a14da62d1f60ed15f36795"
+      "secretCommitment": "7479f9cfedbbecbd0decfa9c5d3e2f664b41e50e9756202eab27419b94d51eee"
     },
     {
-      "id": "finish_qaeRrq82_wy-Let_IkSYiw",
+      "id": "finish_jp7GNx6eV-a6-OaLciMKNQ",
       "kind": "finish",
       "number": 3,
-      "name": "Ziel",
+      "name": "Ziel Final",
       "description": "Hier endet die Beispielrunde.",
-      "secretCommitment": "b2cbfd005af9863dd27d63785324ed2a5d35a1e77a9bd04169916539c639135c"
+      "secretCommitment": "c590b5df80ea08eea36c4dd69ea307dfd07c2f4f6d0ed8478a93bfca6143f7c1"
     }
   ]
 }
