@@ -1,7 +1,9 @@
+import { validateRaceConfig } from "./race-config.js";
+
 export const RACE_SESSION_VERSION = 1;
 
 export function createRaceSession(configSnapshot, startTimestamp) {
-  if (!configSnapshot?.raceId || !Array.isArray(configSnapshot.stations)) {
+  if (!validateRaceConfig(configSnapshot).valid) {
     throw new TypeError("Die Konfiguration ist ungültig.");
   }
   if (!Number.isFinite(startTimestamp)) {
@@ -58,17 +60,92 @@ export function validateStoredSession(session) {
   if (typeof session.raceId !== "string" || !session.configuration) {
     return false;
   }
+  if (!validateRaceConfig(session.configuration).valid) {
+    return false;
+  }
   if (!Number.isFinite(session.startTimestamp)) {
     return false;
   }
   if (session.configuration.raceId !== session.raceId) {
     return false;
   }
-  if (!Array.isArray(session.completedStations) || !Array.isArray(session.scans)) {
+  if (
+    !Array.isArray(session.completedStations) ||
+    !Array.isArray(session.scans) ||
+    !Array.isArray(session.sections) ||
+    typeof session.maximumDurationExceeded !== "boolean"
+  ) {
     return false;
   }
   if (!["not_started", "running", "completed"].includes(session.status)) {
     return false;
   }
-  return true;
+
+  const countableStations = new Map(
+    session.configuration.stations
+      .filter((station) => station.kind === "station" || station.kind === "finish")
+      .map((station) => [station.id, station])
+  );
+  const completed = new Set(session.completedStations);
+  if (
+    completed.size !== session.completedStations.length ||
+    [...completed].some((stationId) => !countableStations.has(stationId))
+  ) {
+    return false;
+  }
+
+  const scanned = new Set();
+  let previousTimestamp = session.startTimestamp;
+  for (const [index, scan] of session.scans.entries()) {
+    const station = countableStations.get(scan?.stationId);
+    if (
+      !station ||
+      station.kind !== scan.kind ||
+      scanned.has(scan.stationId) ||
+      !Number.isFinite(scan.timestamp) ||
+      scan.timestamp < previousTimestamp ||
+      session.completedStations[index] !== scan.stationId
+    ) {
+      return false;
+    }
+    const section = session.sections[index];
+    if (
+      section?.stationId !== scan.stationId ||
+      section.durationMs !== scan.timestamp - previousTimestamp
+    ) {
+      return false;
+    }
+    scanned.add(scan.stationId);
+    previousTimestamp = scan.timestamp;
+  }
+  if (
+    session.sections.length !== session.scans.length ||
+    scanned.size !== completed.size ||
+    [...completed].some((stationId) => !scanned.has(stationId))
+  ) {
+    return false;
+  }
+
+  const finish = session.configuration.stations.find(
+    (station) => station.kind === "finish"
+  );
+  const finishScanned = scanned.has(finish.id);
+  if (session.status === "completed") {
+    const allIntermediateVisited = session.configuration.stations
+      .filter((station) => station.kind === "station")
+      .every((station) => scanned.has(station.id));
+    const finishScan = session.scans.at(-1);
+    return allIntermediateVisited &&
+      finishScan?.stationId === finish.id &&
+      session.finishTimestamp === finishScan.timestamp &&
+      session.totalElapsedMs === finishScan.timestamp - session.startTimestamp &&
+      session.maximumDurationExceeded ===
+        calculateMaximumDurationExceeded(session, finishScan.timestamp);
+  }
+
+  if (finishScanned || session.finishTimestamp !== null || session.totalElapsedMs !== null) {
+    return false;
+  }
+  return session.status === "running" ||
+    (session.scans.length === 0 && completed.size === 0);
 }

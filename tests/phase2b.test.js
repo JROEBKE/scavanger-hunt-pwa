@@ -139,16 +139,35 @@ test("START, intermediate, and FINISH payloads identify the race and station", a
 test("QR payload URL encoding and decoding round trips", () => {
   const payload = createQrPayloadUrl({
     applicationUrl: "https://example.org/scavanger-hunt-pwa/",
-    raceId: "r_test",
+    raceId: "r_test-race",
     stationIdentifier: "station_test",
     stationSecret: "secret+/="
   });
   assert.deepEqual(parseQrPayloadUrl(payload), {
     version: 1,
-    raceId: "r_test",
+    raceId: "r_test-race",
     stationIdentifier: "station_test",
     secret: "secret+/="
   });
+});
+
+test("QR payload parser rejects insecure, off-route, ambiguous, and oversized URLs", () => {
+  const valid = "https://example.org/hunt/index.html?v=1&race=r_test-race&station=station_1#secret=secret";
+  assert.equal(parseQrPayloadUrl(valid)?.stationIdentifier, "station_1");
+  assert.equal(
+    parseQrPayloadUrl(valid.replace("https://", "http://")),
+    null
+  );
+  assert.equal(
+    parseQrPayloadUrl(valid.replace("/hunt/index.html", "/other.html")),
+    null
+  );
+  assert.equal(
+    parseQrPayloadUrl(valid.replace("&race=r_test-race", "&race=r_test-race&race=r_test-race")),
+    null
+  );
+  assert.equal(parseQrPayloadUrl(`${valid}&extra=value`), null);
+  assert.equal(parseQrPayloadUrl(`${valid}x`.padEnd(2049, "x")), null);
 });
 
 test("deployment base URL rejects insecure non-local hosts", () => {

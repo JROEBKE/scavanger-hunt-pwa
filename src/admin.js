@@ -20,6 +20,8 @@ import { isSnapshotOutdated } from "./race-generation.js";
 import { renderQrToCanvas } from "./qr-renderer.js";
 import { downloadQrPdf } from "./pdf-export.js";
 import { getApplicationBaseUrl } from "./qr-payload.js";
+import { strings } from "./ui/strings.js";
+import { registerServiceWorkerUpdates } from "./service-worker-updates.js";
 import {
   createRaceConfigJson,
   downloadTextFile
@@ -48,6 +50,9 @@ let generatedSnapshot = null;
 const generationStatus = document.querySelector("#generation-status");
 const generationActions = document.querySelector("#generation-actions");
 const qrPreviews = document.querySelector("#qr-previews");
+const updateNotice = document.querySelector("#update-notice");
+const updateMessage = document.querySelector("#update-message");
+const updateApplication = document.querySelector("#update-application");
 
 function getStart(draftValue) {
   return draftValue.stations.find((station) => station.kind === "start");
@@ -581,6 +586,17 @@ document.querySelector("#download-pdf").addEventListener("click", () => {
 
 form.addEventListener("submit", (event) => {
   event.preventDefault();
+});
+
+updateMessage.textContent = strings.updateAvailable;
+registerServiceWorkerUpdates({
+  noticeElement: updateNotice,
+  messageElement: updateMessage,
+  updateButton: updateApplication,
+  onError: (message) => {
+    draftStatus.textContent = message;
+    draftStatus.className = "status-banner status-error";
+  }
 });
 
 initialize();

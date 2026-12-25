@@ -1,6 +1,6 @@
 # Schnitzeljagd PWA
 
-**Status: Phase 3B participant experience.**
+**Status: Phase 4 offline support and hardening.**
 
 A privacy-first, static, open-source QR scavenger hunt PWA for invited participants. User-facing content is German; technical documentation and source code are English.
 
@@ -17,17 +17,18 @@ A privacy-first, static, open-source QR scavenger hunt PWA for invited participa
 - Phase 2B secure race generation, QR previews, JSON download and printable PDF export
 - Phase 3A participant session engine, QR validation, timing, IndexedDB persistence and reset
 - Phase 3B mobile participant dashboard, local camera scanning, scan history, PNG results and native sharing
+- Phase 4 versioned offline shell, explicit service-worker update lifecycle, stronger local session validation, and offline continuation of active races
 
 ## Architecture
 
-The application uses static HTML, CSS, and vanilla JavaScript. Browser-native APIs are preferred. Participant progress remains in IndexedDB and is never sent to a server. The race is defined by a static `race.config.json`; public station entries contain SHA-256 commitments, not raw station secrets.
+The application uses static HTML, CSS, and vanilla JavaScript. Browser-native APIs are preferred. Participant progress remains in IndexedDB and is never sent to a server. The race is defined by a static `race.config.json`; public station entries contain SHA-256 commitments, not raw station secrets. The service worker, manifest, and QR URLs are relative to the application directory, including a GitHub Pages project subpath.
 
 ## Requirements
 
-- A modern browser
+- A modern browser with ES modules, Web Crypto, IndexedDB, Service Workers, Canvas, and secure-context support (HTTPS or localhost)
 - Node.js 18 or newer for tests and the optional local server
 
-Phase 2B vendors MIT-licensed `qrcode-generator` locally in `vendor/`. Phase 3B vendors `jsQR` 1.4.0 as a local Apache-2.0 fallback for browsers without the native `BarcodeDetector` API. Neither library is loaded from a CDN.
+Phase 2B vendors the MIT-licensed QR Code Generator source in `vendor/qrcode.mjs`; the vendored file does not record an upstream package version. Phase 3B vendors `jsQR` 1.4.0 as a local Apache-2.0 fallback for browsers without the native `BarcodeDetector` API. Neither library is loaded from a CDN. There are no third-party package dependencies in `package.json`; license and provenance details are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 PWA installation assets include standard and maskable PNG icons for 192-pixel and 512-pixel sizes.
 
@@ -101,7 +102,7 @@ Run all unit tests:
 npm test
 ```
 
-The suite covers configuration and administration behavior, race generation and QR compatibility, participant state transitions and persistence, dashboard view models, station counts, scan history disclosure markup, success-notification gating and timeout/replacement behavior, scanner permissions and cleanup, PNG data generation, and share fallback behavior. Browser camera access itself is not simulated as a physical camera by the Node tests.
+The suite covers configuration and administration behavior, race generation and QR compatibility, participant state transitions and persistence, offline snapshot restoration, corrupted-session handling, dashboard view models, station counts, scan history disclosure markup, success-notification gating and timeout/replacement behavior, service-worker installation and update acceptance, scanner permissions and cleanup, PNG data generation, and share fallback behavior. Browser camera access itself is not simulated as a physical camera by the Node tests.
 
 ## Configuration
 
@@ -109,9 +110,37 @@ The suite covers configuration and administration behavior, race generation and 
 
 ## Offline and security limitations
 
-The service worker caches the application shell, camera and export modules, locally bundled decoder, and legal pages. It deliberately bypasses cache for `race.config.json`, so an old published configuration should not be returned in place of a newly published race. An active participant continues against the configuration snapshot saved in IndexedDB.
+### Offline architecture and exact behavior
 
-Launching an app or QR URL offline from an external camera application is not guaranteed and requires real Android and iOS testing.
+The service worker installs a versioned cache containing the participant and administration HTML, the complete local JavaScript import graph, CSS, manifest, icons, locally bundled QR libraries, and the Datenschutz/Impressum pages. Same-origin shell requests are served from the active worker's cache first. A navigation containing START QR parameters uses the cached `index.html` shell while retaining the URL parameters for the app. `race.config.json` is always fetched with `no-store` and is never cached, preventing an old published race from being used to start a new race accidentally.
+
+| Scenario | Behavior |
+| --- | --- |
+| First-ever launch while offline | Not supported. The app shell has not been installed/cached; a new race cannot be initialized without its published configuration. |
+| Previously installed PWA reopened offline | The app shell and legal pages can open offline after a successful initial online installation. |
+| START QR scanned offline with no active local race | The app cannot initialize a new race because the uncached published configuration is unavailable. It shows a German message asking for a connection. |
+| START QR scanned offline while a race is active | The saved session is authoritative. START does not restart the timer; it is treated as an already-used START. |
+| Intermediate or FINISH QR scanned offline during an active race | The app verifies the QR against the configuration snapshot in IndexedDB, saves successful progress locally, and enforces the normal finish gate. |
+| External camera app opens a QR URL offline | Not guaranteed. Android/iOS may not launch the installed PWA or hand off the URL while offline; verify on real devices. The integrated scanner is the reliable offline path after the PWA is open. |
+| Reset and result export while offline | Reset is local to IndexedDB. A completed result PNG is generated locally. Native sharing is optional and may depend on the platform. |
+
+An active race is restored from IndexedDB before any optional published-configuration check. Station validation, timing, completion, result generation, and reset use the saved race snapshot and do not require a network request. A newly fetched configuration can be noted, but it never replaces the active snapshot. After reset, the app must retrieve the current published configuration before a new START can be accepted.
+
+### Service-worker update lifecycle
+
+The worker pre-caches the full shell during installation. A failed precache prevents that worker version from activating. An update is installed as a waiting worker; it does not call `skipWaiting()` automatically. The participant and administration views display an explicit update action when a prior worker controls the page. Choosing it asks the waiting worker to activate; the page reloads after control changes. The active race is restored from IndexedDB, and admin drafts remain in `localStorage`. Old caches with this app's cache prefix are removed only during activation; participant and admin data are never stored in Cache Storage or deleted by cache cleanup.
+
+The current worker uses cache-first behavior for its versioned application shell so an already-running version does not mix resources from separate deployments. The page asks the browser to check for a new worker on load and when connectivity returns. If the user does not accept an update, the current worker remains in place until the user chooses the update; normal browser update checks are still subject to browser scheduling.
+
+### Persistence, security, and privacy
+
+Participant transitions are written as one IndexedDB object-store transaction. The UI updates only after the transaction completes; write errors and quota failures leave the previous in-memory state active and display an error. On restore, the stored config and session invariants are checked. Corrupt records are not silently deleted or overwritten; the UI blocks new scans and offers an explicitly confirmed deletion. Browser storage can still be evicted, cleared by the user, unavailable in private modes, or manipulated on the device. Persistence is local, not a backup.
+
+QR payloads accept only bounded versioned URLs on HTTPS (or loopback HTTP for local development), with one each of the expected query fields and a valid station path. Secrets remain in URL fragments, are not sent in the HTTP request, and are checked against SHA-256 commitments. The app does not promise anti-cheat guarantees: QR codes can be shared, the device clock can be changed, and local browser data can be manipulated. Race IDs and commitments are integrity checks, not authorization.
+
+Station names and descriptions are rendered as text, not parsed as HTML. No analytics, tracking cookies, geolocation, camera-frame persistence, participant upload, server-side result store, external CDN, or runtime service is used. Network access is same-origin for the app and the current static race config. The hosting provider may record ordinary HTTP access logs (including IP addresses); complete and review the legal pages for the actual operator and host before publication.
+
+The generated PDF and QR printouts necessarily contain the QR payloads and their station secrets so participants can scan them. Keep these files private until intended distribution; public `race.config.json` contains commitments only.
 
 ## GitHub Pages deployment
 
@@ -121,7 +150,17 @@ GitHub Pages may log visitor IP addresses. The legal views must be completed and
 
 ## Testing and manual verification
 
-Run `npm test` for unit and browser-API mock coverage. For manual camera verification, serve the app at localhost or HTTPS, allow camera access, scan a generated START QR, scan stations including an early FINISH attempt, complete the race, download/share the PNG, cancel the scanner, and reset both a running and completed session. Confirm the preview closes and the camera indicator turns off after cancellation and successful scans.
+Run the complete unit suite and syntax-check commands:
+
+```powershell
+npm test
+Get-ChildItem -Recurse -Filter *.js | Where-Object { $_.FullName -notmatch '\\node_modules\\' } | ForEach-Object { node --check $_.FullName }
+git -c core.whitespace=cr-at-eol diff --check
+```
+
+For browser offline verification, install/open the app once online, start a race, use the browser's offline mode, reload, scan intermediate stations and FINISH using the integrated scanner or a test payload, export the result, and reset. Also test a fresh/no-session START offline and confirm it is rejected with a German message. For update verification, publish a changed shell in a test deployment, confirm that the new worker waits, accept the update, and verify that the active race resumes and an admin draft remains. Never use a production race for destructive test reset.
+
+For camera verification, serve the app at localhost or HTTPS, allow camera access, scan a generated START QR, scan stations including an early FINISH attempt, complete the race, download/share the PNG, cancel the scanner, and reset both a running and completed session. Confirm the preview closes and the camera indicator turns off after cancellation and successful scans.
 
 Real-device testing of normal-camera URL launch, integrated scanner permissions and decoding, share-sheet support, QR print readability, and offline behavior is still required on current Android and iOS versions.
 

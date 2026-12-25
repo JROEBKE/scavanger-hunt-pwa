@@ -16,10 +16,18 @@
   <main id="main-content">
     <div id="notification" class="participant-notification" role="status"
       aria-live="polite" aria-atomic="true" hidden></div>
+    <section id="update-notice" class="update-notice" role="status" aria-live="polite" hidden>
+      <p id="update-message"></p>
+      <button id="update-application" class="secondary-button" type="button"></button>
+    </section>
     <section id="welcome-view" aria-labelledby="app-heading">
         <h1 id="app-heading"></h1>
         <p id="welcome-explanation"></p>
         <p id="start-prompt">Scanne den ersten QR-Code, um loszulegen.</p>
+        <div id="stored-session-warning" class="storage-warning" role="alert" hidden>
+          <p id="stored-session-warning-message"></p>
+          <button id="reset-corrupt-session" class="danger-button" type="button" hidden></button>
+        </div>
         <button id="scan-start" class="primary-button" type="button"></button>
       </section>
 

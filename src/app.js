@@ -24,6 +24,7 @@ import { createElapsedTicker, syncElapsedTicker } from "./elapsed-ticker.js";
 import { CameraScannerError, createCameraScanner } from "./camera-scanner.js";
 import { createStatusNotification } from "./status-notification.js";
 import { getSuccessfulEventMessage } from "./participant-notifications.js";
+import { registerServiceWorkerUpdates } from "./service-worker-updates.js";
 import {
   createResultPngBlob,
   downloadResultPng,
@@ -32,8 +33,15 @@ import {
 
 const elements = {
   notification: document.querySelector("#notification"),
+  updateNotice: document.querySelector("#update-notice"),
+  updateMessage: document.querySelector("#update-message"),
+  updateApplication: document.querySelector("#update-application"),
   welcomeView: document.querySelector("#welcome-view"),
   startPrompt: document.querySelector("#start-prompt"),
+  scanStart: document.querySelector("#scan-start"),
+  storedSessionWarning: document.querySelector("#stored-session-warning"),
+  storedSessionWarningMessage: document.querySelector("#stored-session-warning-message"),
+  resetCorruptSession: document.querySelector("#reset-corrupt-session"),
   runningView: document.querySelector("#running-view"),
   completedView: document.querySelector("#completed-view"),
   raceName: document.querySelector("#race-name"),
@@ -56,7 +64,8 @@ const elements = {
   scannerDialog: document.querySelector("#scanner-dialog"),
   scannerVideo: document.querySelector("#scanner-video"),
   scannerStatus: document.querySelector("#scanner-status"),
-  resetDialog: document.querySelector("#reset-dialog")
+  resetDialog: document.querySelector("#reset-dialog"),
+  resetWarning: document.querySelector("#reset-warning")
 };
 
 function initializeStaticText() {
@@ -65,6 +74,8 @@ function initializeStaticText() {
     ["#welcome-explanation", strings.participantIntro],
     ["#start-prompt", strings.startScanPrompt],
     ["#scan-start", strings.scanButton],
+    ["#update-application", strings.updateAction],
+    ["#reset-corrupt-session", strings.resetCorruptSession],
     ["#scan-running", strings.scanButton],
     ["#elapsed-label", strings.elapsedTime],
     ["#station-overview-title", strings.stationOverview],
@@ -93,6 +104,10 @@ function initializeStaticText() {
 
 let activeSession = null;
 let publishedConfig = null;
+let publishedConfigError = strings.configLoadError;
+let storedSessionCorrupt = false;
+let sessionLoadFailed = false;
+let raceConfigRequest = 0;
 const statusNotification = createStatusNotification({
   element: elements.notification
 });
@@ -296,26 +311,56 @@ function participantErrorMessage(error) {
   }
 }
 
-async function loadRaceConfig() {
+async function loadRaceConfig({ reportError = true } = {}) {
+  const requestId = ++raceConfigRequest;
+  publishedConfig = null;
+  publishedConfigError = strings.configLoadError;
   try {
     const response = await fetch("./race.config.json", { cache: "no-store" });
     if (!response.ok) {
-      throw new Error(`HTTP ${response.status}`);
+      if (reportError && requestId === raceConfigRequest) {
+        setStatus(strings.configLoadError);
+      }
+      return false;
     }
     const config = await response.json();
     const validation = validateRaceConfig(config);
     if (!validation.valid) {
-      throw new Error(validation.errors.join(" "));
+      if (reportError && requestId === raceConfigRequest) {
+        setStatus(strings.configLoadError);
+      }
+      return false;
+    }
+    if (requestId !== raceConfigRequest) {
+      return false;
     }
     publishedConfig = config;
+    if (activeSession && activeSession.raceId !== config.raceId) {
+      setStatus(strings.newRacePublished);
+    }
     return true;
-  } catch {
-    setStatus(strings.configLoadError);
+  } catch (error) {
+    if (requestId !== raceConfigRequest) {
+      return false;
+    }
+    if (error instanceof TypeError) {
+      publishedConfigError = strings.offlineRaceUnavailable;
+    }
+    if (reportError) {
+      setStatus(publishedConfigError);
+    }
     return false;
   }
 }
 
 async function processQrPayload(payload) {
+  if (sessionLoadFailed || storedSessionCorrupt) {
+    setStatus(sessionLoadFailed
+      ? strings.storageSessionLoadWarning
+      : strings.corruptSession);
+    return false;
+  }
+
   const parsed = parseQrPayloadUrl(payload);
   if (!parsed) {
     setStatus(strings.invalidQr);
@@ -363,7 +408,7 @@ async function processQrPayload(payload) {
     if (!publishedConfig) {
       throw new RaceEngineError(
         "config-unavailable",
-        strings.configLoadError
+        publishedConfigError
       );
     }
     const result = await processStartQr({
@@ -388,7 +433,7 @@ async function processQrPayload(payload) {
     return true;
   } catch (error) {
     const message = error.code === "config-unavailable"
-      ? strings.configLoadError
+      ? error.message
       : participantErrorMessage(error);
     setStatus(message);
     return false;
@@ -435,6 +480,9 @@ function closeScannerDialog() {
 }
 
 function openResetDialog() {
+  elements.resetWarning.textContent = storedSessionCorrupt
+    ? strings.corruptSessionResetWarning
+    : strings.resetWarning;
   elements.resetDialog.showModal();
 }
 
@@ -442,8 +490,14 @@ async function resetRace() {
   try {
     await resetParticipantSession();
     activeSession = null;
+    storedSessionCorrupt = false;
+    sessionLoadFailed = false;
+    elements.storedSessionWarning.hidden = true;
+    elements.resetCorruptSession.hidden = true;
+    elements.scanStart.disabled = false;
     elapsedTicker.stop();
     renderParticipant();
+    void loadRaceConfig();
     setStatus(strings.startScanPrompt);
   } catch {
     setStatus(strings.storageResetError);
@@ -497,6 +551,7 @@ document.querySelector("#confirm-reset").addEventListener("click", async () => {
   elements.resetDialog.close();
   await resetRace();
 });
+elements.resetCorruptSession.addEventListener("click", openResetDialog);
 document.querySelector("#download-result").addEventListener("click", () => {
   exportResult(false);
 });
@@ -507,11 +562,16 @@ document.querySelector("#share-result").addEventListener("click", () => {
 initializeStaticText();
 
 async function initializeParticipant() {
+  const hasPayload = hasQrPayloadMarkers(window.location);
   try {
     const storedSession = await loadParticipantSession();
     if (storedSession) {
       if (!validateStoredSession(storedSession)) {
-        await resetParticipantSession();
+        storedSessionCorrupt = true;
+        elements.storedSessionWarning.hidden = false;
+        elements.storedSessionWarningMessage.textContent = strings.corruptSession;
+        elements.resetCorruptSession.hidden = false;
+        elements.scanStart.disabled = true;
         setStatus(strings.corruptSession);
       } else {
         activeSession = storedSession;
@@ -521,22 +581,36 @@ async function initializeParticipant() {
       elements.startPrompt.textContent = strings.startScanPrompt;
     }
   } catch {
+    sessionLoadFailed = true;
+    elements.storedSessionWarning.hidden = false;
+    elements.storedSessionWarningMessage.textContent =
+      strings.storageSessionLoadWarning;
+    elements.scanStart.disabled = true;
     setStatus(strings.storageLoadError);
   }
 
-  await loadRaceConfig();
-  if (hasQrPayloadMarkers(window.location)) {
+  if (activeSession) {
+    void loadRaceConfig({ reportError: false });
+  } else if (!sessionLoadFailed && !storedSessionCorrupt) {
+    await loadRaceConfig({ reportError: !hasPayload });
+  }
+  if (hasPayload) {
     await processQrPayload(window.location.href);
     removeQrPayloadFromAddressBar();
   }
 }
 
-if ("serviceWorker" in navigator) {
-  window.addEventListener("load", () => {
-    navigator.serviceWorker.register("./sw.js").catch(() => {
-      setStatus(strings.offlineInstallError);
-    });
-  });
-}
+elements.updateMessage.textContent = strings.updateAvailable;
+registerServiceWorkerUpdates({
+  noticeElement: elements.updateNotice,
+  messageElement: elements.updateMessage,
+  updateButton: elements.updateApplication,
+  onError: setStatus
+});
+window.addEventListener("online", () => {
+  if (activeSession || !publishedConfig) {
+    void loadRaceConfig({ reportError: !activeSession });
+  }
+});
 
 initializeParticipant();

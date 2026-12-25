@@ -62,6 +62,42 @@ main {
   text-align: center;
 }
 
+.update-notice,
+.storage-warning {
+  margin: 0 auto 1rem;
+  padding: 1rem;
+  border: 2px solid #8a4b08;
+  border-radius: 0.5rem;
+  color: #512d05;
+  background: #fff7e8;
+}
+
+.update-notice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  max-width: 46rem;
+}
+
+.update-notice p,
+.storage-warning p {
+  margin: 0;
+  font-weight: 600;
+}
+
+.storage-warning {
+  display: grid;
+  gap: 0.75rem;
+  max-width: 46rem;
+}
+
+.update-notice button,
+.storage-warning button {
+  flex: 0 0 auto;
+  min-height: 2.75rem;
+}
+
 .site-footer {
   padding: 1rem;
   color: #405b63;
@@ -622,5 +658,10 @@ main {
 
   .participant-notification {
     top: 0.25rem;
+  }
+
+  .update-notice {
+    align-items: stretch;
+    flex-direction: column;
   }
 }

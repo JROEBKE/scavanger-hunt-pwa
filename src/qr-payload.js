@@ -1,4 +1,7 @@
 export const QR_PAYLOAD_VERSION = 1;
+const RACE_ID_PATTERN = /^[A-Za-z0-9_-]{8,128}$/;
+const STATION_ID_PATTERN = /^[A-Za-z0-9_-]{1,128}$/;
+const MAX_QR_URL_LENGTH = 2048;
 
 export function getApplicationBaseUrl(locationLike) {
   const href = typeof locationLike === "string"
@@ -41,7 +44,7 @@ export function createQrPayloadUrl({
 }
 
 export function parseQrPayloadUrl(payload) {
-  if (typeof payload !== "string") {
+  if (typeof payload !== "string" || payload.length > MAX_QR_URL_LENGTH) {
     return null;
   }
 
@@ -52,13 +55,32 @@ export function parseQrPayloadUrl(payload) {
     return null;
   }
 
+  const isLocalHttp = url.protocol === "http:" &&
+    ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
+  if (
+    (url.protocol !== "https:" && !isLocalHttp) ||
+    url.username ||
+    url.password ||
+    !url.pathname.endsWith("/index.html") ||
+    Array.from(url.searchParams).length !== 3 ||
+    ["v", "race", "station"].some((key) =>
+      url.searchParams.getAll(key).length !== 1
+    )
+  ) {
+    return null;
+  }
+
   const version = Number(url.searchParams.get("v"));
   const raceId = url.searchParams.get("race");
   const stationIdentifier = url.searchParams.get("station");
   let secret = null;
   if (url.hash.startsWith("#secret=")) {
+    const encodedSecret = url.hash.slice("#secret=".length);
+    if (!/^[A-Za-z0-9._~%-]+$/.test(encodedSecret)) {
+      return null;
+    }
     try {
-      secret = decodeURIComponent(url.hash.slice("#secret=".length));
+      secret = decodeURIComponent(encodedSecret);
     } catch {
       return null;
     }
@@ -66,9 +88,13 @@ export function parseQrPayloadUrl(payload) {
 
   if (
     version !== QR_PAYLOAD_VERSION ||
-    !raceId ||
-    !stationIdentifier ||
-    !secret
+    typeof raceId !== "string" ||
+    !RACE_ID_PATTERN.test(raceId) ||
+    typeof stationIdentifier !== "string" ||
+    !STATION_ID_PATTERN.test(stationIdentifier) ||
+    typeof secret !== "string" ||
+    secret.length === 0 ||
+    secret.length > 512
   ) {
     return null;
   }

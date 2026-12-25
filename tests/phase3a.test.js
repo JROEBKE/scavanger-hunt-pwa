@@ -93,7 +93,7 @@ function payload(applicationUrl, raceId, stationId, secret) {
   });
 }
 
-function createFakeIndexedDb() {
+function createFakeIndexedDb({ failWrites = false, failReads = false } = {}) {
   const values = new Map();
   const objectStoreNames = new Set();
   const indexedDBApi = {
@@ -104,6 +104,7 @@ function createFakeIndexedDb() {
           objectStoreNames: {
             contains: (name) => objectStoreNames.has(name)
           },
+          close() {},
           createObjectStore(name) {
             objectStoreNames.add(name);
           },
@@ -113,12 +114,26 @@ function createFakeIndexedDb() {
               get(key) {
                 const getRequest = {};
                 queueMicrotask(() => {
+                  if (failReads) {
+                    getRequest.error = new Error("read failed");
+                    getRequest.onerror?.();
+                    transaction.error = getRequest.error;
+                    transaction.onabort?.();
+                    return;
+                  }
                   getRequest.result = values.get(key);
                   getRequest.onsuccess?.();
+                  queueMicrotask(() => transaction.oncomplete?.());
                 });
                 return getRequest;
               },
               put(value, key) {
+                if (failWrites) {
+                  transaction.error = new Error("quota exceeded");
+                  transaction.error.name = "QuotaExceededError";
+                  queueMicrotask(() => transaction.onabort?.());
+                  return;
+                }
                 values.set(key, structuredClone(value));
                 queueMicrotask(() => transaction.oncomplete?.());
               },
@@ -169,7 +184,7 @@ test("invalid START QR and wrong-race START are rejected", async () => {
 
   await assert.rejects(
     processStartQr({
-      payload: payload("https://example.org/", "r_other", "start_test", fixture.secrets.start),
+      payload: payload("https://example.org/", "r_other-race", "start_test", fixture.secrets.start),
       config: fixture.config,
       timestamp: 1000
     }),
@@ -321,13 +336,9 @@ test("elapsed, section, and maximum duration calculations are deterministic", ()
   assert.equal(calculateMaximumDurationExceeded(session, 1000 + 30 * 60 * 1000), false);
 });
 
-test("stored session validation preserves configuration snapshot", () => {
-  const session = createRaceSession({
-    raceId: "r_snapshot",
-    name: "Snapshot",
-    maxDurationMinutes: null,
-    stations: []
-  }, 1000);
+test("stored session validation preserves configuration snapshot", async () => {
+  const { config } = await createTestConfig();
+  const session = createRaceSession(config, 1000);
   assert.equal(validateStoredSession(session), true);
 
   session.status = "unknown";
@@ -546,10 +557,19 @@ test("Phase 2B generated START and station QR codes complete only after all stat
 test("completed state persists and survives session restoration in IndexedDB", async () => {
   const indexedDBApi = createFakeIndexedDb();
   const fixture = await createTestConfig();
-  const session = createRaceSession(fixture.config, 1000);
-  session.status = "completed";
-  session.finishTimestamp = 5000;
-  session.totalElapsedMs = 4000;
+  let session = createRaceSession(fixture.config, 1000);
+  for (const [stationId, secret, timestamp] of [
+    ["station_one", fixture.secrets.stationOne, 2000],
+    ["station_two", fixture.secrets.stationTwo, 3000],
+    ["finish_test", fixture.secrets.finish, 5000]
+  ]) {
+    session = (await processStationQr({
+      payload: payload("https://example.org/", fixture.config.raceId, stationId, secret),
+      session,
+      timestamp
+    })).session;
+  }
+  assert.equal(validateStoredSession(session), true);
 
   await saveParticipantSession(session, indexedDBApi);
   const restored = await loadParticipantSession(indexedDBApi);
@@ -559,6 +579,65 @@ test("completed state persists and survives session restoration in IndexedDB", a
 
   await resetParticipantSession(indexedDBApi);
   assert.equal(await loadParticipantSession(indexedDBApi), null);
+});
+
+test("stored race snapshot supports offline scans and completion without published config", async () => {
+  const { config, secrets } = await createTestConfig();
+  const indexedDBApi = createFakeIndexedDb();
+  const start = await processStartQr({
+    payload: payload("https://example.org/", config.raceId, "start_test", secrets.start),
+    config,
+    timestamp: 1000
+  });
+  await saveParticipantSession(start.session, indexedDBApi);
+
+  let session = await loadParticipantSession(indexedDBApi);
+  for (const [stationId, secret, timestamp] of [
+    ["station_one", secrets.stationOne, 2000],
+    ["station_two", secrets.stationTwo, 3000],
+    ["finish_test", secrets.finish, 5000]
+  ]) {
+    session = (await processStationQr({
+      payload: payload("https://example.org/", config.raceId, stationId, secret),
+      session,
+      timestamp
+    })).session;
+    await saveParticipantSession(session, indexedDBApi);
+    session = await loadParticipantSession(indexedDBApi);
+  }
+
+  assert.equal(session.status, "completed");
+  assert.equal(session.configuration.raceId, config.raceId);
+  assert.equal(validateStoredSession(session), true);
+});
+
+test("corrupted participant data is rejected without deleting its stored record", async () => {
+  const { config } = await createTestConfig();
+  const indexedDBApi = createFakeIndexedDb();
+  const corrupted = createRaceSession(config, 1000);
+  corrupted.configuration.stations[1].name = "";
+  await saveParticipantSession(corrupted, indexedDBApi);
+
+  const loaded = await loadParticipantSession(indexedDBApi);
+  assert.equal(validateStoredSession(loaded), false);
+  assert.equal((await loadParticipantSession(indexedDBApi)).configuration.stations[1].name, "");
+});
+
+test("IndexedDB load distinguishes a missing session from interrupted storage operations", async () => {
+  const missingDatabase = createFakeIndexedDb();
+  assert.equal(await loadParticipantSession(missingDatabase), null);
+
+  await assert.rejects(
+    loadParticipantSession(createFakeIndexedDb({ failReads: true })),
+    /read failed/
+  );
+  await assert.rejects(
+    saveParticipantSession(
+      createRaceSession((await createTestConfig()).config, 1000),
+      createFakeIndexedDb({ failWrites: true })
+    ),
+    (error) => error.name === "QuotaExceededError"
+  );
 });
 
 test("station progress is restored after reload and finishes at the correct total", async () => {

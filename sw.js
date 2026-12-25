@@ -1,4 +1,5 @@
-const CACHE_NAME = "schnitzeljagd-shell-v9";
+const CACHE_NAME = "schnitzeljagd-shell-v11";
+const CACHE_PREFIX = "schnitzeljagd-shell-";
 const SHELL_URLS = [
   "./",
   "./index.html",
@@ -24,6 +25,7 @@ const SHELL_URLS = [
   "./src/camera-scanner.js",
   "./src/status-notification.js",
   "./src/participant-notifications.js",
+  "./src/service-worker-updates.js",
   "./src/result-export.js",
   "./src/participant-store.js",
   "./vendor/jsQR.js",
@@ -40,8 +42,13 @@ self.addEventListener("install", (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME)
       .then((cache) => cache.addAll(SHELL_URLS))
-      .then(() => self.skipWaiting())
   );
+});
+
+self.addEventListener("message", (event) => {
+  if (event.data?.type === "ACTIVATE_UPDATE") {
+    event.waitUntil(self.skipWaiting());
+  }
 });
 
 self.addEventListener("activate", (event) => {
@@ -49,7 +56,7 @@ self.addEventListener("activate", (event) => {
     caches.keys()
       .then((keys) => Promise.all(
         keys
-          .filter((key) => key !== CACHE_NAME)
+          .filter((key) => key.startsWith(CACHE_PREFIX) && key !== CACHE_NAME)
           .map((key) => caches.delete(key))
       ))
       .then(() => self.clients.claim())
@@ -57,29 +64,55 @@ self.addEventListener("activate", (event) => {
 });
 
 self.addEventListener("fetch", (event) => {
-  const url = new URL(event.request.url);
+  const request = event.request;
+  const url = new URL(request.url);
+  const scopeUrl = new URL(self.registration.scope);
 
-  if (url.origin !== self.location.origin) {
+  if (
+    request.method !== "GET" ||
+    url.origin !== scopeUrl.origin ||
+    !url.pathname.startsWith(scopeUrl.pathname)
+  ) {
     return;
   }
 
   if (url.pathname.endsWith("/race.config.json")) {
-    event.respondWith(fetch(event.request, { cache: "no-store" }));
+    event.respondWith(fetch(request, { cache: "no-store" }));
     return;
   }
 
-  event.respondWith(
-    fetch(event.request)
-      .then((response) => {
-        if (response.ok) {
-          const copy = response.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
+  event.respondWith((async () => {
+    const cache = await caches.open(CACHE_NAME);
+    const cached = await cache.match(request, { ignoreSearch: true });
+    if (cached) {
+      return cached;
+    }
+
+    if (request.mode === "navigate") {
+      const appShell = await cache.match(
+        new URL("./index.html", scopeUrl).href
+      );
+      if (appShell) {
+        return appShell;
+      }
+    }
+
+    try {
+      const response = await fetch(request);
+      if (response.ok && !url.search) {
+        await cache.put(request, response.clone());
+      }
+      return response;
+    } catch (error) {
+      if (request.mode === "navigate") {
+        const appShell = await cache.match(
+          new URL("./index.html", scopeUrl).href
+        );
+        if (appShell) {
+          return appShell;
         }
-        return response;
-      })
-      .catch(async () => {
-        const cached = await caches.match(event.request);
-        return cached || Response.error();
-      })
-  );
+      }
+      return Response.error();
+    }
+  })());
 });
