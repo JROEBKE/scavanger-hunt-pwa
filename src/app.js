@@ -11,74 +11,299 @@ import {
   saveParticipantSession,
   resetParticipantSession
 } from "./participant-store.js";
-import { validateStoredSession, calculateElapsed } from "./race-state.js";
+import {
+  validateStoredSession,
+  getStationProgress
+} from "./race-state.js";
+import {
+  createParticipantViewModel,
+  formatDuration,
+  formatTimestamp
+} from "./participant-view.js";
 import { createElapsedTicker, syncElapsedTicker } from "./elapsed-ticker.js";
+import { CameraScannerError, createCameraScanner } from "./camera-scanner.js";
+import {
+  createResultPngBlob,
+  downloadResultPng,
+  shareResultOrDownload
+} from "./result-export.js";
 
-const status = document.querySelector("#status");
-const raceDetails = document.querySelector("#race-details");
-const raceName = document.querySelector("#race-name");
-const stationCount = document.querySelector("#station-count");
-const participantRaceId = document.querySelector("#participant-race-id");
-const participantStatus = document.querySelector("#participant-status");
-const completedCount = document.querySelector("#completed-count");
-const elapsedDuration = document.querySelector("#elapsed-duration");
-const resetRaceButton = document.querySelector("#reset-race");
+const elements = {
+  status: document.querySelector("#status"),
+  welcomeView: document.querySelector("#welcome-view"),
+  startPrompt: document.querySelector("#start-prompt"),
+  runningView: document.querySelector("#running-view"),
+  completedView: document.querySelector("#completed-view"),
+  raceName: document.querySelector("#race-name"),
+  participantRaceId: document.querySelector("#participant-race-id"),
+  participantStatus: document.querySelector("#participant-status"),
+  elapsedDuration: document.querySelector("#elapsed-duration"),
+  completedCount: document.querySelector("#completed-count"),
+  timeLimitWarning: document.querySelector("#time-limit-warning"),
+  stationOverview: document.querySelector("#station-overview"),
+  scanHistory: document.querySelector("#scan-history"),
+  completedRaceName: document.querySelector("#completed-race-name"),
+  completedStatus: document.querySelector("#completed-status"),
+  finalDuration: document.querySelector("#final-duration"),
+  finalCount: document.querySelector("#final-count"),
+  startTime: document.querySelector("#start-time"),
+  finishTime: document.querySelector("#finish-time"),
+  completedTimeLimit: document.querySelector("#completed-time-limit"),
+  completedStationOverview: document.querySelector("#completed-station-overview"),
+  completedScanHistory: document.querySelector("#completed-scan-history"),
+  scannerDialog: document.querySelector("#scanner-dialog"),
+  scannerVideo: document.querySelector("#scanner-video"),
+  scannerStatus: document.querySelector("#scanner-status"),
+  resetDialog: document.querySelector("#reset-dialog")
+};
+
+function initializeStaticText() {
+  const textBySelector = new Map([
+    ["#app-heading", strings.appTitle],
+    ["#welcome-explanation", strings.participantIntro],
+    ["#start-prompt", strings.startScanPrompt],
+    ["#scan-start", strings.scanButton],
+    ["#scan-running", strings.scanButton],
+    ["#elapsed-label", strings.elapsedTime],
+    ["#station-overview-title", strings.stationOverview],
+    ["#scan-history-title", strings.scanHistory],
+    ["#completed-title", strings.raceCompleted],
+    ["#final-duration-label", strings.totalDurationLabel],
+    ["#completed-stations-title", strings.stationOverview],
+    ["#completed-history-title", strings.scanHistory],
+    ["#download-result", strings.resultDownload],
+    ["#share-result", strings.resultShare],
+    ["#reset-running", strings.resetButton],
+    ["#reset-completed", strings.resetButton],
+    ["#scanner-title", strings.scannerTitle],
+    ["#scanner-cancel", strings.scannerCancel],
+    ["#reset-title", strings.resetQuestion],
+    ["#reset-warning", strings.resetWarning],
+    ["#cancel-reset", strings.cancel],
+    ["#confirm-reset", strings.confirmReset]
+  ]);
+  for (const [selector, text] of textBySelector) {
+    document.querySelector(selector).textContent = text;
+  }
+  document.querySelector("#scanner-video")
+    .setAttribute("aria-label", strings.cameraPreview);
+  document.querySelector(".progress-card").setAttribute("aria-label", strings.progressLabel);
+  document.querySelector("#completed-view .progress-card")
+    .setAttribute("aria-label", strings.resultLabel);
+}
 
 let activeSession = null;
 let publishedConfig = null;
+let exceededWarningShown = false;
+
 const elapsedTicker = createElapsedTicker({
-  onTick: (elapsedMs) => {
-    elapsedDuration.textContent = `Verstrichene Zeit: ${formatDuration(elapsedMs)}`;
+  onTick: renderLiveTimer
+});
+
+const scanner = createCameraScanner({
+  videoElement: elements.scannerVideo,
+  onPayload: async (payload) => {
+    const accepted = await processQrPayload(payload);
+    if (accepted) {
+      closeScannerDialog();
+    }
+    return accepted;
+  },
+  onStatus: (code) => {
+    if (code === "scan-failed") {
+      elements.scannerStatus.textContent = strings.scanFailed;
+    }
   }
 });
 
-function formatDuration(milliseconds) {
-  const totalSeconds = Math.max(0, Math.floor(milliseconds / 1000));
-  const hours = Math.floor(totalSeconds / 3600);
-  const minutes = Math.floor((totalSeconds % 3600) / 60);
-  const seconds = totalSeconds % 60;
-  return [hours, minutes, seconds]
-    .map((value) => String(value).padStart(2, "0"))
-    .join(":");
+function setStatus(message) {
+  elements.status.textContent = message;
+  if (elements.scannerDialog.open && message) {
+    elements.scannerStatus.textContent = message;
+  }
 }
 
-function renderParticipantSession() {
-  if (!activeSession) {
-    elapsedTicker.stop();
-    raceDetails.hidden = true;
-    resetRaceButton.hidden = true;
+function createTextElement(tagName, text, className = "") {
+  const element = document.createElement(tagName);
+  element.textContent = text;
+  if (className) {
+    element.className = className;
+  }
+  return element;
+}
+
+function renderStations(container, stations) {
+  container.replaceChildren();
+  for (const station of stations) {
+    const item = document.createElement("li");
+    item.className = station.completed ? "station-completed" : "station-open";
+
+    const nameRow = document.createElement("div");
+    nameRow.className = "station-name-row";
+    const label = Number.isInteger(station.number)
+      ? `${station.number}. `
+      : "";
+    nameRow.append(
+      createTextElement("strong", `${label}${station.name}`),
+      createTextElement(
+        "span",
+        station.completed ? strings.stationCompleted : strings.stationOpen,
+        "station-state"
+      )
+    );
+    item.append(nameRow);
+    if (station.description) {
+      item.append(createTextElement("p", station.description, "station-description"));
+    }
+    container.append(item);
+  }
+}
+
+function renderHistory(container, history) {
+  container.replaceChildren();
+  for (const event of history) {
+    const item = document.createElement("li");
+    item.append(createTextElement(
+      "h3",
+      event.kind === "start" ? strings.startEvent : event.stationName
+    ));
+    item.append(createTextElement("p", formatTimestamp(event.timestamp)));
+
+    if (event.sectionDurationMs !== null) {
+      item.append(createTextElement(
+        "p",
+        strings.sectionTime(formatDuration(event.sectionDurationMs))
+      ));
+      item.append(createTextElement(
+        "p",
+        strings.totalTime(formatDuration(event.totalElapsedMs))
+      ));
+    }
+    container.append(item);
+  }
+}
+
+function renderTimeLimit(target, timeLimit, elapsedMs, completed = false) {
+  if (!timeLimit) {
+    target.hidden = true;
+    target.textContent = "";
+    target.classList.remove("status-warning", "status-success");
     return;
   }
 
-  raceDetails.hidden = false;
-  raceName.textContent = activeSession.configuration.name;
-  stationCount.textContent = strings.stationCount(
-    activeSession.configuration.stations.length
-  );
-  participantRaceId.textContent = `Race-ID: ${activeSession.raceId}`;
-  participantStatus.textContent = activeSession.status === "completed"
-    ? "Status: Abgeschlossen"
-    : "Status: Laufend";
-  completedCount.textContent =
-    `Abgeschlossene Stationen: ${activeSession.completedStations.length}`;
+  target.hidden = false;
+  if (timeLimit.exceeded) {
+    target.textContent = strings.maximumExceeded;
+    target.classList.add("status-warning");
+    target.classList.remove("status-success");
+    if (!exceededWarningShown && !completed) {
+      setStatus(strings.maximumExceeded);
+    }
+    exceededWarningShown = true;
+    return;
+  }
 
-  const elapsedMs = activeSession.status === "completed" &&
-    Number.isFinite(activeSession.totalElapsedMs)
-    ? activeSession.totalElapsedMs
-    : calculateElapsed(activeSession.startTimestamp, Date.now());
-  elapsedDuration.textContent =
-    `Verstrichene Zeit: ${formatDuration(elapsedMs)}`;
-  syncElapsedTicker(elapsedTicker, activeSession);
-  resetRaceButton.hidden = false;
+  target.classList.remove("status-warning");
+  target.classList.add("status-success");
+  target.textContent = completed
+    ? strings.maximumMet
+    : strings.maximumRemaining(formatDuration(
+      Math.max(0, timeLimit.remainingMs ?? 0)
+    ));
+  if (elapsedMs === 0) {
+    exceededWarningShown = false;
+  }
 }
 
-function showParticipantError(error) {
-  if (error instanceof RaceEngineError) {
-    status.textContent = error.message;
-  } else {
-    console.error(error);
-    status.textContent =
-      "Die lokale Schnitzeljagd konnte nicht verarbeitet werden.";
+function renderLiveTimer(elapsedMs) {
+  if (!activeSession || activeSession.status !== "running") {
+    return;
+  }
+
+  elements.elapsedDuration.textContent =
+    `${strings.elapsedTime}: ${formatDuration(elapsedMs)}`;
+  const model = createParticipantViewModel(activeSession, Date.now());
+  renderTimeLimit(
+    elements.timeLimitWarning,
+    model.timeLimit,
+    elapsedMs
+  );
+}
+
+function renderParticipant() {
+  const model = createParticipantViewModel(activeSession);
+  elements.welcomeView.hidden = model.view !== "not-started";
+  elements.runningView.hidden = model.view !== "running";
+  elements.completedView.hidden = model.view !== "completed";
+
+  if (model.view === "not-started") {
+    elapsedTicker.stop();
+    return;
+  }
+
+  if (model.view === "running") {
+    elements.participantStatus.textContent = strings.raceRunning;
+    elements.raceName.textContent = model.raceName;
+    elements.participantRaceId.textContent = strings.raceIdentifier(model.raceId);
+    elements.elapsedDuration.textContent =
+      `${strings.elapsedTime}: ${formatDuration(model.elapsedMs)}`;
+    elements.completedCount.textContent = strings.completedStationCount(
+      model.progress.completed,
+      model.progress.total
+    );
+    renderStations(elements.stationOverview, model.stations);
+    renderHistory(elements.scanHistory, model.history);
+    renderTimeLimit(
+      elements.timeLimitWarning,
+      model.timeLimit,
+      model.elapsedMs
+    );
+    syncElapsedTicker(elapsedTicker, activeSession);
+    return;
+  }
+
+  elapsedTicker.stop();
+  elements.completedStatus.textContent = strings.raceCompleted;
+  elements.completedRaceName.textContent = model.raceName;
+  elements.finalDuration.textContent = formatDuration(model.elapsedMs);
+  elements.finalCount.textContent = strings.completedStationCount(
+    model.progress.completed,
+    model.progress.total
+  );
+  elements.startTime.textContent = strings.startTime(
+    formatTimestamp(model.startTimestamp)
+  );
+  elements.finishTime.textContent = strings.finishTime(
+    formatTimestamp(model.finishTimestamp)
+  );
+  renderStations(elements.completedStationOverview, model.stations);
+  renderHistory(elements.completedScanHistory, model.history);
+  renderTimeLimit(
+    elements.completedTimeLimit,
+    model.timeLimit,
+    model.elapsedMs,
+    true
+  );
+}
+
+function participantErrorMessage(error) {
+  if (error instanceof CameraScannerError) {
+    return error.message;
+  }
+  if (!(error instanceof RaceEngineError)) {
+    return strings.storageSaveError;
+  }
+  switch (error.code) {
+    case "wrong-race":
+      return strings.wrongRace;
+    case "unknown-station":
+      return strings.unknownStation;
+    case "finish-before-stations":
+      return strings.earlyFinish;
+    case "completed":
+      return strings.completed;
+    default:
+      return strings.invalidQr;
   }
 }
 
@@ -90,132 +315,208 @@ async function loadRaceConfig() {
     }
     const config = await response.json();
     const validation = validateRaceConfig(config);
-
     if (!validation.valid) {
       throw new Error(validation.errors.join(" "));
     }
     publishedConfig = config;
-    return config;
-  } catch (error) {
-    console.error(error);
-    status.textContent = strings.configLoadError;
-    return null;
+    return true;
+  } catch {
+    setStatus(strings.configLoadError);
+    return false;
   }
 }
 
-async function processUrlPayload() {
-  const parsed = parseQrPayloadUrl(window.location.href);
+async function processQrPayload(payload) {
+  const parsed = parseQrPayloadUrl(payload);
   if (!parsed) {
+    setStatus(strings.invalidQr);
     return false;
   }
 
   try {
-    if (activeSession) {
+    if (activeSession && activeSession.status !== "not_started") {
       const result = await processStationQr({
-        payload: window.location.href,
+        payload,
         session: activeSession,
         timestamp: Date.now()
       });
       if (result.changed) {
         await saveParticipantSession(result.session);
         activeSession = result.session;
-      }
-      if (parsed.stationIdentifier === activeSession.configuration.stations.find(
-        (station) => station.kind === "start"
-      )?.id) {
-        status.textContent = "Der START-QR-Code wurde bereits verwendet. Der Timer wurde nicht neu gestartet.";
-      } else if (result.changed) {
-        status.textContent = "Stationsscan erfolgreich gespeichert.";
+        setStatus(result.session.status === "completed"
+          ? strings.completed
+          : strings.scanSucceeded);
+        renderParticipant();
       } else {
-        status.textContent = "Diese Station wurde bereits gezählt.";
+        const startId = activeSession.configuration.stations.find(
+          (station) => station.kind === "start"
+        )?.id;
+        setStatus(parsed.stationIdentifier === startId
+          ? strings.startAlreadyUsed
+          : strings.duplicateStation);
       }
-      renderParticipantSession();
       return true;
     }
 
     if (!publishedConfig) {
       throw new RaceEngineError(
         "config-unavailable",
-        "Die Konfiguration konnte nicht geladen werden."
+        strings.configLoadError
       );
     }
     const result = await processStartQr({
-      payload: window.location.href,
+      payload,
       config: publishedConfig,
-      existingSession: null,
       timestamp: Date.now()
     });
     await saveParticipantSession(result.session);
     activeSession = result.session;
-    status.textContent = "Schnitzeljagd gestartet.";
-    renderParticipantSession();
+    exceededWarningShown = false;
+    renderParticipant();
+    setStatus(strings.raceStarted);
     return true;
   } catch (error) {
-    showParticipantError(error);
-    return true;
+    const message = error.code === "config-unavailable"
+      ? strings.configLoadError
+      : participantErrorMessage(error);
+    setStatus(message);
+    return false;
   }
 }
 
+function hasQrPayloadMarkers(locationLike) {
+  const url = new URL(locationLike.href);
+  return url.searchParams.has("race") ||
+    url.searchParams.has("station") ||
+    url.hash.startsWith("#secret=");
+}
+
+function removeQrPayloadFromAddressBar() {
+  const url = new URL(window.location.href);
+  url.searchParams.delete("v");
+  url.searchParams.delete("race");
+  url.searchParams.delete("station");
+  if (url.hash.startsWith("#secret=")) {
+    url.hash = "";
+  }
+  window.history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`);
+}
+
+async function openScanner() {
+  elements.scannerStatus.textContent = strings.cameraStarting;
+  try {
+    elements.scannerDialog.showModal();
+    await scanner.start();
+  } catch (error) {
+    const message = error instanceof CameraScannerError
+      ? error.message
+      : strings.cameraUnavailable;
+    elements.scannerStatus.textContent = message;
+    setStatus(message);
+  }
+}
+
+function closeScannerDialog() {
+  scanner.close();
+  if (elements.scannerDialog.open) {
+    elements.scannerDialog.close();
+  }
+}
+
+function openResetDialog() {
+  elements.resetDialog.showModal();
+}
+
+async function resetRace() {
+  try {
+    await resetParticipantSession();
+    activeSession = null;
+    exceededWarningShown = false;
+    elapsedTicker.stop();
+    renderParticipant();
+    setStatus(strings.startScanPrompt);
+  } catch {
+    setStatus(strings.storageResetError);
+  }
+}
+
+async function exportResult(share) {
+  try {
+    const blob = await createResultPngBlob(activeSession);
+    if (!share) {
+      downloadResultPng(blob);
+      setStatus(strings.resultDownloadSuccess);
+      return;
+    }
+    const result = await shareResultOrDownload(blob);
+    if (result === "shared") {
+      setStatus(strings.resultShareSuccess);
+    } else if (result === "downloaded") {
+      setStatus(strings.resultShareFallback);
+    }
+  } catch {
+    setStatus(strings.resultExportError);
+  }
+}
+
+document.querySelector("#scan-start").addEventListener("click", openScanner);
+document.querySelector("#scan-running").addEventListener("click", openScanner);
+document.querySelector("#scanner-cancel").addEventListener("click", closeScannerDialog);
+elements.scannerDialog.addEventListener("cancel", () => scanner.close());
+elements.scannerDialog.addEventListener("close", () => scanner.close());
+document.querySelector("#reset-running").addEventListener("click", openResetDialog);
+document.querySelector("#reset-completed").addEventListener("click", openResetDialog);
+document.querySelector("#cancel-reset").addEventListener("click", () => {
+  elements.resetDialog.close();
+});
+document.querySelector("#confirm-reset").addEventListener("click", async () => {
+  elements.resetDialog.close();
+  await resetRace();
+});
+document.querySelector("#download-result").addEventListener("click", () => {
+  exportResult(false);
+});
+document.querySelector("#share-result").addEventListener("click", () => {
+  exportResult(true);
+});
+
+initializeStaticText();
+
 async function initializeParticipant() {
+  setStatus(strings.loadingStatus);
   try {
     const storedSession = await loadParticipantSession();
     if (storedSession) {
       if (!validateStoredSession(storedSession)) {
         await resetParticipantSession();
-        status.textContent =
-          "Die gespeicherte Schnitzeljagd war beschädigt und wurde zurückgesetzt.";
+        setStatus(strings.corruptSession);
       } else {
         activeSession = storedSession;
-        renderParticipantSession();
-        status.textContent =
-          activeSession.status === "completed"
-            ? "Gespeicherte Schnitzeljagd wiederhergestellt."
-            : "Aktive Schnitzeljagd wiederhergestellt.";
+        renderParticipant();
+        setStatus(activeSession.status === "completed"
+          ? strings.completedSessionRestored
+          : activeSession.status === "not_started"
+            ? strings.startScanPrompt
+            : strings.sessionRestored);
       }
     } else {
-      raceDetails.hidden = true;
-      status.textContent =
-        "Scanne den ersten QR-Code, um loszulegen.";
+      setStatus(strings.startScanPrompt);
     }
-  } catch (error) {
-    console.error(error);
-    status.textContent =
-      "Der lokale Fortschritt konnte nicht geladen werden.";
+  } catch {
+    setStatus(strings.storageLoadError);
   }
 
   await loadRaceConfig();
-
-  if (activeSession) {
-    const raceConfigName = activeSession.configuration.name;
-    raceName.textContent = raceConfigName;
-  } else if (publishedConfig) {
-    raceDetails.hidden = false;
-    raceName.textContent = publishedConfig.name;
-    stationCount.textContent = strings.stationCount(publishedConfig.stations.length);
+  if (hasQrPayloadMarkers(window.location)) {
+    await processQrPayload(window.location.href);
+    removeQrPayloadFromAddressBar();
   }
-
-  await processUrlPayload();
 }
-
-resetRaceButton.addEventListener("click", async () => {
-  try {
-    await resetParticipantSession();
-    activeSession = null;
-    elapsedTicker.stop();
-    raceDetails.hidden = true;
-    status.textContent =
-      "Lokale Schnitzeljagd zurückgesetzt. Scanne den START-QR-Code für einen neuen Lauf.";
-  } catch (error) {
-    console.error(error);
-    status.textContent =
-      "Die lokale Schnitzeljagd konnte nicht zurückgesetzt werden.";
-  }
-});
 
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {
-    navigator.serviceWorker.register("./sw.js").catch((error) => {
-      console.error("Service-Worker-Registrierung fehlgeschlagen", error);
+    navigator.serviceWorker.register("./sw.js").catch(() => {
+      setStatus(strings.offlineInstallError);
     });
   });
 }

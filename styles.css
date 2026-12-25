@@ -342,6 +342,196 @@ main {
   font-weight: 700;
 }
 
+[hidden] {
+  display: none !important;
+}
+
+.participant-view {
+  max-width: 46rem;
+  margin-inline: auto;
+}
+
+.participant-view h1 {
+  margin-top: 0.3rem;
+  overflow-wrap: anywhere;
+}
+
+.muted-text,
+.result-meta {
+  color: #405b63;
+}
+
+.progress-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-block: 1rem 1.5rem;
+  padding: 1.25rem;
+  border: 1px solid #b5c9c7;
+  border-radius: 0.65rem;
+  background: #ffffff;
+  box-shadow: 0 0.2rem 0.8rem rgb(24 52 61 / 8%);
+}
+
+.progress-card p {
+  margin: 0;
+}
+
+.elapsed-time {
+  margin-top: 0.25rem !important;
+  color: #123f4e;
+  font-size: clamp(2rem, 10vw, 3.25rem);
+  font-variant-numeric: tabular-nums;
+  font-weight: 800;
+  line-height: 1.15;
+}
+
+.progress-count {
+  max-width: 10rem;
+  color: #123f4e;
+  font-size: 1.1rem;
+  font-weight: 800;
+  text-align: right;
+}
+
+.participant-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-block: 1.25rem;
+}
+
+.participant-actions button,
+#scan-start {
+  min-height: 3.25rem;
+  touch-action: manipulation;
+}
+
+.participant-section {
+  margin-block: 1.5rem;
+  padding: 1rem;
+  border: 1px solid #d7e0dc;
+  border-radius: 0.55rem;
+  background: #ffffff;
+}
+
+.participant-section h2 {
+  margin-top: 0;
+}
+
+.station-overview,
+.scan-history {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0;
+  padding-inline-start: 1.5rem;
+}
+
+.station-overview {
+  list-style: none;
+  padding-inline-start: 0;
+}
+
+.station-overview li,
+.scan-history li {
+  padding: 0.75rem;
+  border: 1px solid #d7e0dc;
+  border-radius: 0.4rem;
+  background: #fafcfb;
+}
+
+.station-overview li.station-completed {
+  border-inline-start: 0.35rem solid #24745a;
+  background: #edf8f3;
+}
+
+.station-overview li.station-open {
+  border-inline-start: 0.35rem solid #71858b;
+}
+
+.station-name-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.station-name-row strong {
+  overflow-wrap: anywhere;
+}
+
+.station-state {
+  flex: 0 0 auto;
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+
+.station-description {
+  margin: 0.4rem 0 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.scan-history h3,
+.scan-history p {
+  margin: 0;
+}
+
+.scan-history p {
+  margin-top: 0.25rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.status-warning {
+  border-color: #b45309;
+  background: #fff7ed;
+  color: #7c2d12;
+}
+
+.status-success {
+  border-color: #24745a;
+  background: #edf8f3;
+  color: #175a45;
+}
+
+.participant-dialog {
+  width: min(94vw, 38rem);
+  max-height: min(90vh, 52rem);
+  padding: 1.25rem;
+  border: 2px solid #174a5b;
+  border-radius: 0.65rem;
+  color: #18343d;
+}
+
+.participant-dialog::backdrop {
+  background: rgb(12 31 37 / 75%);
+}
+
+.dialog-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.dialog-heading h2 {
+  margin-block: 0.25rem 1rem;
+}
+
+#scanner-video {
+  display: block;
+  width: 100%;
+  max-height: 65vh;
+  border-radius: 0.4rem;
+  background: #102b33;
+  object-fit: cover;
+}
+
+#scanner-status {
+  min-height: 1.5rem;
+  font-weight: 700;
+}
+
 :focus-visible {
   outline: 3px solid #b45309;
   outline-offset: 3px;

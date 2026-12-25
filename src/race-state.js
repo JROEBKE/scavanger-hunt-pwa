@@ -27,6 +27,18 @@ export function calculateElapsed(startTimestamp, timestamp) {
   return Math.max(0, timestamp - startTimestamp);
 }
 
+export function getStationProgress(configuration, completedStationIds = []) {
+  const countableStations = configuration?.stations?.filter(
+    (station) => station.kind === "station" || station.kind === "finish"
+  ) ?? [];
+  const completedIds = new Set(completedStationIds);
+
+  return {
+    completed: countableStations.filter((station) => completedIds.has(station.id)).length,
+    total: countableStations.length
+  };
+}
+
 export function calculateMaximumDurationExceeded(session, referenceTimestamp = Date.now()) {
   const minutes = session.configuration.maxDurationMinutes;
   if (minutes === null || !Number.isInteger(minutes) || minutes <= 0) {

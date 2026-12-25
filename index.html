@@ -19,19 +19,86 @@
       </nav>
     </header>
     <main id="main-content">
-      <section aria-labelledby="app-heading">
-        <h1 id="app-heading">Schnitzeljagd PWA</h1>
-        <p id="status" role="status" aria-live="polite">Konfiguration wird geladen…</p>
-        <div id="race-details" hidden>
-          <h2 id="race-name"></h2>
-          <p id="station-count"></p>
-          <p id="participant-race-id"></p>
-          <p id="participant-status"></p>
-          <p id="completed-count"></p>
-          <p id="elapsed-duration"></p>
-          <button id="reset-race" type="button" hidden>Lokale Schnitzeljagd zurücksetzen</button>
+      <p id="status" role="status" aria-live="polite">Konfiguration wird geladen…</p>
+      <section id="welcome-view" aria-labelledby="app-heading">
+        <h1 id="app-heading"></h1>
+        <p id="welcome-explanation"></p>
+        <p id="start-prompt">Scanne den ersten QR-Code, um loszulegen.</p>
+        <button id="scan-start" class="primary-button" type="button"></button>
+      </section>
+
+      <section id="running-view" class="participant-view" aria-labelledby="running-title" hidden>
+        <p id="participant-status" class="eyebrow"></p>
+        <h1 id="running-title"><span id="race-name"></span></h1>
+        <p id="participant-race-id" class="muted-text"></p>
+        <section class="progress-card" aria-label="Fortschritt">
+          <div>
+            <p id="elapsed-label" class="eyebrow"></p>
+            <p id="elapsed-duration" class="elapsed-time" aria-live="off">00:00:00</p>
+          </div>
+          <p id="completed-count" class="progress-count"></p>
+        </section>
+        <p id="time-limit-warning" class="status-banner" role="status" hidden></p>
+        <div class="participant-actions">
+          <button id="scan-running" class="primary-button" type="button"></button>
+          <button id="reset-running" class="danger-button" type="button"></button>
+        </div>
+        <section class="participant-section" aria-labelledby="station-overview-title">
+          <h2 id="station-overview-title"></h2>
+          <ol id="station-overview" class="station-overview"></ol>
+        </section>
+        <section class="participant-section" aria-labelledby="scan-history-title">
+          <h2 id="scan-history-title"></h2>
+          <ol id="scan-history" class="scan-history"></ol>
+        </section>
+      </section>
+
+      <section id="completed-view" class="participant-view" aria-labelledby="completed-title" hidden>
+        <p id="completed-status" class="eyebrow"></p>
+        <h1 id="completed-title"></h1>
+        <h2 id="completed-race-name"></h2>
+        <section class="progress-card" aria-label="Ergebnis">
+          <div>
+            <p id="final-duration-label" class="eyebrow"></p>
+            <p id="final-duration" class="elapsed-time"></p>
+          </div>
+          <p id="final-count" class="progress-count"></p>
+        </section>
+        <p id="start-time" class="result-meta"></p>
+        <p id="finish-time" class="result-meta"></p>
+        <p id="completed-time-limit" class="status-banner" role="status" hidden></p>
+        <section class="participant-section" aria-labelledby="completed-stations-title">
+          <h2 id="completed-stations-title"></h2>
+          <ol id="completed-station-overview" class="station-overview"></ol>
+        </section>
+        <section class="participant-section" aria-labelledby="completed-history-title">
+          <h2 id="completed-history-title"></h2>
+          <ol id="completed-scan-history" class="scan-history"></ol>
+        </section>
+        <div class="participant-actions">
+          <button id="download-result" class="primary-button" type="button"></button>
+          <button id="share-result" class="secondary-button" type="button"></button>
+          <button id="reset-completed" class="danger-button" type="button"></button>
         </div>
       </section>
+
+      <dialog id="scanner-dialog" class="participant-dialog" aria-labelledby="scanner-title">
+        <div class="dialog-heading">
+          <h2 id="scanner-title"></h2>
+          <button id="scanner-cancel" class="secondary-button" type="button"></button>
+        </div>
+        <video id="scanner-video" playsinline muted></video>
+        <p id="scanner-status" role="status" aria-live="polite">Kamera wird gestartet…</p>
+      </dialog>
+
+      <dialog id="reset-dialog" class="participant-dialog" aria-labelledby="reset-title">
+        <h2 id="reset-title"></h2>
+        <p id="reset-warning"></p>
+        <div class="participant-actions">
+          <button id="cancel-reset" class="secondary-button" type="button"></button>
+          <button id="confirm-reset" class="danger-button" type="button"></button>
+        </div>
+      </dialog>
     </main>
     <noscript>
       <p>Diese Anwendung benötigt JavaScript.</p>

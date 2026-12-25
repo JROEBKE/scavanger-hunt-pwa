@@ -13,6 +13,7 @@ import {
   calculateElapsed,
   calculateMaximumDurationExceeded,
   createRaceSession,
+  getStationProgress,
   validateStoredSession
 } from "../src/race-state.js";
 import { generateRaceSnapshot } from "../src/race-generation.js";
@@ -90,6 +91,52 @@ function payload(applicationUrl, raceId, stationId, secret) {
     stationIdentifier: stationId,
     stationSecret: secret
   });
+}
+
+function createFakeIndexedDb() {
+  const values = new Map();
+  const objectStoreNames = new Set();
+  const indexedDBApi = {
+    open() {
+      const request = {};
+      queueMicrotask(() => {
+        const database = {
+          objectStoreNames: {
+            contains: (name) => objectStoreNames.has(name)
+          },
+          createObjectStore(name) {
+            objectStoreNames.add(name);
+          },
+          transaction() {
+            const transaction = {};
+            transaction.objectStore = () => ({
+              get(key) {
+                const getRequest = {};
+                queueMicrotask(() => {
+                  getRequest.result = values.get(key);
+                  getRequest.onsuccess?.();
+                });
+                return getRequest;
+              },
+              put(value, key) {
+                values.set(key, structuredClone(value));
+                queueMicrotask(() => transaction.oncomplete?.());
+              },
+              delete(key) {
+                values.delete(key);
+                queueMicrotask(() => transaction.oncomplete?.());
+              }
+            });
+            return transaction;
+          }
+        };
+        request.result = database;
+        request.onsuccess?.();
+      });
+      return request;
+    }
+  };
+  return indexedDBApi;
 }
 
 test("valid START QR initializes a race session", async () => {
@@ -292,6 +339,69 @@ test("QR payload parser rejects malformed payloads", () => {
   assert.equal(parseQrPayloadUrl("https://example.org/index.html?v=1&race=x"), null);
 });
 
+test("START is excluded from total and completed station counts", async () => {
+  const fixture = await createTestConfig();
+  const started = await processStartQr({
+    payload: payload(
+      "https://example.org/",
+      fixture.config.raceId,
+      "start_test",
+      fixture.secrets.start
+    ),
+    config: fixture.config,
+    timestamp: 1000
+  });
+
+  assert.deepEqual(getStationProgress(
+    started.session.configuration,
+    started.session.completedStations
+  ), { completed: 0, total: 3 });
+  assert.equal(started.session.completedStations.includes("start_test"), false);
+
+  const repeatedStart = await processStationQr({
+    payload: payload(
+      "https://example.org/",
+      fixture.config.raceId,
+      "start_test",
+      fixture.secrets.start
+    ),
+    session: started.session,
+    timestamp: 2000
+  });
+  assert.equal(repeatedStart.changed, false);
+  assert.deepEqual(getStationProgress(
+    repeatedStart.session.configuration,
+    repeatedStart.session.completedStations
+  ), { completed: 0, total: 3 });
+});
+
+test("intermediate stations and FINISH count as completed stations", async () => {
+  const fixture = await createTestConfig();
+  let session = createRaceSession(fixture.config, 1000);
+  const progress = () =>
+    getStationProgress(session.configuration, session.completedStations);
+
+  for (const [stationId, secret, timestamp, expectedCompleted] of [
+    ["station_one", fixture.secrets.stationOne, 2000, 1],
+    ["station_two", fixture.secrets.stationTwo, 3000, 2],
+    ["finish_test", fixture.secrets.finish, 4000, 3]
+  ]) {
+    const result = await processStationQr({
+      payload: payload(
+        "https://example.org/",
+        fixture.config.raceId,
+        stationId,
+        secret
+      ),
+      session,
+      timestamp
+    });
+    session = result.session;
+    assert.deepEqual(progress(), { completed: expectedCompleted, total: 3 });
+  }
+  assert.equal(session.status, "completed");
+});
+
 test("elapsed ticker updates from persisted start time without scans", () => {
   let now = 1000;
   let intervalCallback;
@@ -434,49 +544,7 @@ test("Phase 2B generated START and station QR codes complete only after all stat
 });
 
 test("completed state persists and survives session restoration in IndexedDB", async () => {
-  const values = new Map();
-  const objectStoreNames = new Set();
-  const indexedDBApi = {
-    open() {
-      const request = {};
-      queueMicrotask(() => {
-        const database = {
-          objectStoreNames: {
-            contains: (name) => objectStoreNames.has(name)
-          },
-          createObjectStore(name) {
-            objectStoreNames.add(name);
-          },
-          transaction() {
-            const transaction = {};
-            transaction.objectStore = () => ({
-              get(key) {
-                const getRequest = {};
-                queueMicrotask(() => {
-                  getRequest.result = values.get(key);
-                  getRequest.onsuccess?.();
-                });
-                return getRequest;
-              },
-              put(value, key) {
-                values.set(key, structuredClone(value));
-                queueMicrotask(() => transaction.oncomplete?.());
-              },
-              delete(key) {
-                values.delete(key);
-                queueMicrotask(() => transaction.oncomplete?.());
-              }
-            });
-            return transaction;
-          }
-        };
-        request.result = database;
-        request.onsuccess?.();
-      });
-      return request;
-    }
-  };
-
+  const indexedDBApi = createFakeIndexedDb();
   const fixture = await createTestConfig();
   const session = createRaceSession(fixture.config, 1000);
   session.status = "completed";
@@ -491,4 +559,58 @@ test("completed state persists and survives session restoration in IndexedDB", a
 
   await resetParticipantSession(indexedDBApi);
   assert.equal(await loadParticipantSession(indexedDBApi), null);
+});
+
+test("station progress is restored after reload and finishes at the correct total", async () => {
+  const fixture = await createTestConfig();
+  const indexedDBApi = createFakeIndexedDb();
+  let session = createRaceSession(fixture.config, 1000);
+
+  const firstStation = await processStationQr({
+    payload: payload(
+      "https://example.org/",
+      fixture.config.raceId,
+      "station_one",
+      fixture.secrets.stationOne
+    ),
+    session,
+    timestamp: 2000
+  });
+  session = firstStation.session;
+  await saveParticipantSession(session, indexedDBApi);
+
+  session = await loadParticipantSession(indexedDBApi);
+  assert.deepEqual(getStationProgress(
+    session.configuration,
+    session.completedStations
+  ), { completed: 1, total: 3 });
+
+  const secondStation = await processStationQr({
+    payload: payload(
+      "https://example.org/",
+      fixture.config.raceId,
+      "station_two",
+      fixture.secrets.stationTwo
+    ),
+    session,
+    timestamp: 3000
+  });
+  const finish = await processStationQr({
+    payload: payload(
+      "https://example.org/",
+      fixture.config.raceId,
+      "finish_test",
+      fixture.secrets.finish
+    ),
+    session: secondStation.session,
+    timestamp: 4000
+  });
+  await saveParticipantSession(finish.session, indexedDBApi);
+
+  const restoredCompletedSession = await loadParticipantSession(indexedDBApi);
+  assert.equal(restoredCompletedSession.status, "completed");
+  assert.deepEqual(getStationProgress(
+    restoredCompletedSession.configuration,
+    restoredCompletedSession.completedStations
+  ), { completed: 3, total: 3 });
 });

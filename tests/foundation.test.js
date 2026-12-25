@@ -49,7 +49,16 @@ test("participant page exposes minimal race engine status elements", async () =>
   assert.match(html, /id="participant-status"/);
   assert.match(html, /id="completed-count"/);
   assert.match(html, /id="elapsed-duration"/);
-  assert.match(html, /id="reset-race"/);
+  assert.match(html, /id="reset-running"/);
+  assert.match(html, /id="reset-completed"/);
+  assert.match(html, /id="scanner-dialog"/);
+  assert.match(html, /id="reset-dialog"/);
+  assert.match(html, /id="scan-start"/);
+  assert.match(html, /id="scan-running"/);
+  assert.match(html, /id="station-overview"/);
+  assert.match(html, /id="scan-history"/);
+  assert.match(html, /id="download-result"/);
+  assert.match(html, /id="share-result"/);
 });
 
 test("race name is a visible editable text input in administration UI", async () => {
@@ -69,7 +78,11 @@ test("service worker cache is versioned and activates immediately", async () => 
     new URL("../sw.js", import.meta.url),
     "utf8"
   );
-  assert.match(serviceWorker, /schnitzeljagd-shell-v5/);
+  assert.match(serviceWorker, /schnitzeljagd-shell-v8/);
+  assert.match(serviceWorker, /src\/participant-view\.js/);
+  assert.match(serviceWorker, /src\/camera-scanner\.js/);
+  assert.match(serviceWorker, /src\/result-export\.js/);
+  assert.match(serviceWorker, /vendor\/jsQR\.js/);
   assert.match(serviceWorker, /skipWaiting/);
   assert.match(serviceWorker, /clients\.claim/);
   assert.match(serviceWorker, /network-first|fetch\(event\.request\)/);
