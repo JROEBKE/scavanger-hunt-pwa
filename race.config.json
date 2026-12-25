@@ -1,0 +1,30 @@
+{
+  "schemaVersion": "1.0",
+  "raceId": "example-race-2026",
+  "name": "Beispiel-Schnitzeljagd",
+  "isSample": true,
+  "maxDurationMinutes": null,
+  "stations": [
+    {
+      "id": "start",
+      "kind": "start",
+      "name": "Start",
+      "description": "Beginne hier die Beispielrunde.",
+      "secretCommitment": "0000000000000000000000000000000000000000000000000000000000000000"
+    },
+    {
+      "id": "station-1",
+      "kind": "station",
+      "name": "Station 1",
+      "description": "Dies ist eine beispielhafte Station.",
+      "secretCommitment": "1111111111111111111111111111111111111111111111111111111111111111"
+    },
+    {
+      "id": "finish",
+      "kind": "finish",
+      "name": "Ziel",
+      "description": "Hier endet die Beispielrunde.",
+      "secretCommitment": "2222222222222222222222222222222222222222222222222222222222222222"
+    }
+  ]
+}

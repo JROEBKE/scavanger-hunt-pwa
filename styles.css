@@ -1,0 +1,380 @@
+:root {
+  color-scheme: light;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  color: #18343d;
+  background: #f7faf8;
+  line-height: 1.5;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+}
+
+.site-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.75rem max(1rem, calc((100% - 70rem) / 2));
+  color: #ffffff;
+  background: #174a5b;
+}
+
+.site-header a {
+  color: #ffffff;
+  margin-inline-start: 1rem;
+}
+
+.site-title {
+  margin: 0;
+  font-weight: 700;
+}
+
+main {
+  max-width: 70rem;
+  margin: 0 auto;
+  padding: 2rem 1rem;
+}
+
+.eyebrow {
+  margin: 0;
+  color: #174a5b;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.admin-layout {
+  max-width: 75rem;
+}
+
+.admin-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1.5rem;
+  margin-bottom: 1.5rem;
+}
+
+.admin-heading h1 {
+  margin: 0.25rem 0 0;
+}
+
+.status-banner {
+  margin: 0;
+  padding: 0.65rem 0.85rem;
+  border: 1px solid #8bb0b9;
+  border-radius: 0.4rem;
+  background: #edf5f6;
+  font-weight: 700;
+}
+
+.status-draft {
+  border-color: #b45309;
+  background: #fff7ed;
+  color: #7c2d12;
+}
+
+.status-published {
+  border-color: #24745a;
+  background: #edf8f3;
+  color: #175a45;
+}
+
+.status-error {
+  border-color: #b42318;
+  background: #fff1f0;
+  color: #912018;
+}
+
+.status-stack {
+  display: grid;
+  justify-items: end;
+  gap: 0.35rem;
+}
+
+.save-status {
+  margin: 0;
+  font-weight: 700;
+  color: #4d656d;
+}
+
+.save-status-unsaved {
+  color: #7c2d12;
+}
+
+.save-status-saved {
+  color: #175a45;
+}
+
+.save-status-error {
+  color: #912018;
+}
+
+.conflict-warning {
+  margin-bottom: 1.25rem;
+  padding: 1rem;
+  border: 2px solid #b45309;
+  border-radius: 0.5rem;
+  background: #fff7ed;
+  color: #7c2d12;
+}
+
+.conflict-warning h2 {
+  margin-top: 0;
+}
+
+.configuration-section {
+  margin-bottom: 1.25rem;
+  padding: 1.25rem;
+  border: 1px solid #d7e0dc;
+  border-radius: 0.5rem;
+  background: #ffffff;
+}
+
+.configuration-section h2 {
+  margin-top: 0;
+}
+
+.published-details {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+  margin: 0 0 1rem;
+}
+
+.published-details div {
+  padding: 0.75rem;
+  border-radius: 0.35rem;
+  background: #f3f7f5;
+}
+
+.published-details dt {
+  font-size: 0.875rem;
+  color: #4d656d;
+}
+
+.published-details dd {
+  margin: 0.25rem 0 0;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  margin-bottom: 1rem;
+}
+
+.field label {
+  font-weight: 700;
+}
+
+.field input,
+.field textarea {
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0.65rem 0.75rem;
+  border: 1px solid #71858b;
+  border-radius: 0.35rem;
+  color: #18343d;
+  background: #ffffff;
+  font: inherit;
+}
+
+.field textarea {
+  resize: vertical;
+}
+
+.character-count {
+  margin: 0;
+  color: #4d656d;
+  font-size: 0.875rem;
+  text-align: right;
+}
+
+.section-heading-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.station-list {
+  display: grid;
+  gap: 1rem;
+}
+
+.station-editor {
+  display: grid;
+  grid-template-columns: minmax(10rem, 0.7fr) minmax(14rem, 1.3fr) auto;
+  align-items: end;
+  gap: 1rem;
+  padding: 1rem;
+  border: 1px solid #d7e0dc;
+  border-radius: 0.35rem;
+  background: #fafcfb;
+}
+
+.station-editor h3 {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+
+.station-editor .field {
+  margin-bottom: 0;
+}
+
+.primary-button,
+.secondary-button,
+.danger-button {
+  min-height: 2.75rem;
+  padding: 0.65rem 1rem;
+  border-radius: 0.35rem;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.primary-button {
+  border: 1px solid #174a5b;
+  background: #174a5b;
+  color: #ffffff;
+}
+
+.secondary-button {
+  border: 1px solid #174a5b;
+  background: #ffffff;
+  color: #174a5b;
+}
+
+.danger-button {
+  border: 1px solid #912018;
+  background: #ffffff;
+  color: #912018;
+}
+
+.admin-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-top: 1.25rem;
+}
+
+.phase-note {
+  margin-top: 1rem;
+  color: #4d656d;
+}
+
+.generation-section {
+  border-color: #174a5b;
+}
+
+.generation-status {
+  margin: 0 0 1rem;
+  padding: 0.75rem;
+  border-left: 4px solid #174a5b;
+  background: #edf5f6;
+  font-weight: 700;
+}
+
+.generation-status-generated {
+  border-color: #24745a;
+  background: #edf8f3;
+  color: #175a45;
+}
+
+.generation-status-outdated {
+  border-color: #912018;
+  background: #fff1f0;
+  color: #912018;
+}
+
+.qr-preview-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+  gap: 1rem;
+  margin-top: 1rem;
+}
+
+.qr-preview-card {
+  padding: 1rem;
+  border: 1px solid #d7e0dc;
+  border-radius: 0.35rem;
+  background: #ffffff;
+  text-align: center;
+}
+
+.qr-preview-card h3 {
+  margin-top: 0;
+  overflow-wrap: anywhere;
+}
+
+.qr-preview-card canvas {
+  width: min(100%, 256px);
+  height: auto;
+  border: 1px solid #e2e8e6;
+}
+
+.error-summary {
+  margin-bottom: 1rem;
+  padding: 1rem;
+  border: 2px solid #b42318;
+  border-radius: 0.35rem;
+  background: #fff1f0;
+  color: #912018;
+}
+
+.error-summary p {
+  margin-top: 0;
+  font-weight: 700;
+}
+
+:focus-visible {
+  outline: 3px solid #b45309;
+  outline-offset: 3px;
+}
+
+@media (max-width: 30rem) {
+  .site-header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .site-header nav {
+    display: flex;
+    flex-wrap: wrap;
+  }
+
+  .site-header a {
+    margin: 0 1rem 0 0;
+  }
+
+  .admin-heading,
+  .section-heading-row {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .published-details,
+  .form-grid,
+  .station-editor {
+    grid-template-columns: 1fr;
+  }
+
+  .station-editor h3 {
+    grid-column: auto;
+  }
+}

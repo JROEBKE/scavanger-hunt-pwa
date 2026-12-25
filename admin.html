@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#174a5b">
+    <meta name="robots" content="noindex,nofollow">
+    <title>Administration – Schnitzeljagd</title>
+    <link rel="manifest" href="./manifest.webmanifest">
+    <link rel="stylesheet" href="./styles.css">
+  </head>
+  <body>
+    <header class="site-header">
+      <p class="site-title">Schnitzeljagd</p>
+      <nav aria-label="Hauptnavigation">
+        <a href="./index.html">Teilnehmende Ansicht</a>
+        <a href="./privacy.html">Datenschutz</a>
+        <a href="./imprint.html">Impressum</a>
+      </nav>
+    </header>
+    <main class="admin-layout">
+      <header class="admin-heading">
+        <div>
+          <p class="eyebrow">Administration</p>
+          <h1>Rennkonfiguration bearbeiten</h1>
+        </div>
+        <div class="status-stack">
+          <p id="draft-status" class="status-banner" role="status" aria-live="polite">Veröffentlichte Konfiguration wird geladen…</p>
+          <p id="save-status" class="save-status" role="status" aria-live="polite">Entwurf wird geprüft…</p>
+        </div>
+      </header>
+
+      <form id="admin-form" novalidate>
+        <div id="form-errors" class="error-summary" role="alert" aria-live="assertive" hidden></div>
+        <section id="configuration-conflict" class="conflict-warning" role="alert" aria-live="assertive" hidden>
+          <h2>Veröffentlichte Konfiguration hat sich geändert</h2>
+          <p>Die lokale Fassung basiert auf einer älteren veröffentlichten Konfiguration. Sie können den bestehenden Entwurf weiter bearbeiten oder die neu veröffentlichte Konfiguration laden.</p>
+          <div class="admin-actions">
+            <button id="continue-draft" class="secondary-button" type="button">Bestehenden Entwurf weiter bearbeiten</button>
+            <button id="load-published" class="primary-button" type="button">Neu veröffentlichte Konfiguration laden</button>
+          </div>
+        </section>
+
+        <section class="configuration-section" aria-labelledby="general-heading">
+          <h2 id="general-heading">Allgemeine Angaben</h2>
+          <dl class="published-details">
+            <div>
+              <dt>Veröffentlichte Race-ID</dt>
+              <dd id="published-race-id">–</dd>
+            </div>
+            <div>
+              <dt>Veröffentlichter Name</dt>
+              <dd id="published-race-name">–</dd>
+            </div>
+          </dl>
+
+          <div class="form-grid">
+            <div class="field">
+              <label for="race-name">Name der Schnitzeljagd</label>
+              <input id="race-name" name="raceName" type="text" required>
+            </div>
+            <div class="field">
+              <label for="station-count">Anzahl Zwischenstationen</label>
+              <input id="station-count" name="stationCount" type="number" min="0" step="1" inputmode="numeric">
+            </div>
+          </div>
+          <div class="form-grid">
+            <div class="field">
+              <label for="max-duration">Maximale Dauer in Minuten</label>
+              <input id="max-duration" name="maxDuration" type="number" min="1" step="1" inputmode="numeric" placeholder="Keine Begrenzung">
+            </div>
+          </div>
+        </section>
+
+        <section class="configuration-section" aria-labelledby="start-heading">
+          <h2 id="start-heading">Startstation</h2>
+          <div class="field">
+            <label for="start-name">Stationsname</label>
+            <input id="start-name" name="startName" type="text" required>
+          </div>
+          <div class="field">
+            <label for="start-description">Beschreibung</label>
+            <textarea id="start-description" name="startDescription" maxlength="250" rows="3"></textarea>
+            <p class="character-count"><span id="start-description-count">0</span>/250 Zeichen</p>
+          </div>
+        </section>
+
+        <section class="configuration-section" aria-labelledby="intermediate-heading">
+          <div class="section-heading-row">
+            <h2 id="intermediate-heading">Zwischenstationen</h2>
+            <button id="add-station" class="secondary-button" type="button">Station hinzufügen</button>
+          </div>
+          <div id="intermediate-stations" class="station-list"></div>
+        </section>
+
+        <section class="configuration-section" aria-labelledby="finish-heading">
+          <h2 id="finish-heading">Zielstation</h2>
+          <div class="field">
+            <label for="finish-name">Stationsname</label>
+            <input id="finish-name" name="finishName" type="text" required>
+          </div>
+          <div class="field">
+            <label for="finish-description">Beschreibung</label>
+            <textarea id="finish-description" name="finishDescription" maxlength="250" rows="3"></textarea>
+            <p class="character-count"><span id="finish-description-count">0</span>/250 Zeichen</p>
+          </div>
+        </section>
+
+        <div class="admin-actions">
+          <button id="save-draft" class="primary-button" type="button">Entwurf speichern</button>
+          <button id="load-draft" class="secondary-button" type="button">Entwurf laden</button>
+          <button id="discard-draft" class="danger-button" type="button">Änderungen verwerfen</button>
+        </div>
+        <section class="configuration-section generation-section" aria-labelledby="generation-heading">
+          <h2 id="generation-heading">Generierung</h2>
+          <p id="generation-status" role="status" aria-live="polite">Noch keine Schnitzeljagd generiert.</p>
+          <button id="generate-race" class="primary-button" type="button">Schnitzeljagd generieren</button>
+          <div id="generation-actions" class="admin-actions" hidden>
+            <button id="download-config" class="secondary-button" type="button">Konfiguration herunterladen</button>
+            <button id="download-pdf" class="secondary-button" type="button">QR-Codes als PDF herunterladen</button>
+          </div>
+          <div id="qr-previews" class="qr-preview-grid" aria-label="QR-Codes der generierten Schnitzeljagd"></div>
+        </section>
+      </form>
+    </main>
+
+    <noscript>
+      <p>Für die Administration wird JavaScript benötigt.</p>
+    </noscript>
+    <script type="module" src="./src/admin.js"></script>
+  </body>
+</html>

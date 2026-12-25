@@ -1,0 +1,75 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "race.config.schema.json",
+  "title": "Schnitzeljagd-Race-Konfiguration",
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "raceId",
+    "name",
+    "isSample",
+    "maxDurationMinutes",
+    "stations"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schemaVersion": {
+      "const": "1.0"
+    },
+    "raceId": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]{8,128}$"
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1
+    },
+    "isSample": {
+      "type": "boolean"
+    },
+    "maxDurationMinutes": {
+      "type": ["integer", "null"],
+      "minimum": 1
+    },
+    "stations": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "name",
+          "description",
+          "secretCommitment"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "kind": {
+            "enum": ["start", "station", "finish"]
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 250
+          },
+          "secretCommitment": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "number": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      }
+    }
+  }
+}

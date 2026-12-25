@@ -1,0 +1,61 @@
+export const QR_PAYLOAD_VERSION = 1;
+
+export function getApplicationBaseUrl(locationLike) {
+  const href = typeof locationLike === "string"
+    ? locationLike
+    : locationLike?.href;
+  if (!href) {
+    throw new TypeError("Die ungültige Einsatzadresse.");
+  }
+  const url = new URL("./", href);
+  if (
+    url.protocol !== "https:" &&
+    !(url.protocol === "http:" &&
+      ["localhost", "127.0.0.1"].includes(url.hostname))
+  ) {
+    throw new Error("Die Einsatzadresse muss HTTPS oder localhost verwenden.");
+  }
+  return url.href;
+}
+
+export function createQrPayloadUrl({
+  applicationUrl,
+  raceId,
+  stationIdentifier,
+  stationSecret
+}) {
+  if (typeof applicationUrl !== "string") {
+    throw new TypeError("Die Anwendungsadresse ist ungültig.");
+  }
+  if (!raceId || !stationIdentifier || !stationSecret) {
+    throw new TypeError("Race-ID, Stations-ID und Geheimnis sind erforderlich.");
+  }
+
+  const url = new URL("./index.html", applicationUrl);
+  url.search = "";
+  url.searchParams.set("v", String(QR_PAYLOAD_VERSION));
+  url.searchParams.set("race", raceId);
+  url.searchParams.set("station", stationIdentifier);
+  url.hash = `#secret=${encodeURIComponent(stationSecret)}`;
+  return url.toString();
+}
+
+export function parseQrPayloadUrl(payload) {
+  const url = new URL(payload);
+  const version = Number(url.searchParams.get("v"));
+  const raceId = url.searchParams.get("race");
+  const stationIdentifier = url.searchParams.get("station");
+  const secret = new URL(payload).hash.startsWith("#secret=")
+    ? decodeURIComponent(new URL(payload).hash.slice("#secret=".length))
+    : null;
+
+  if (
+    version !== QR_PAYLOAD_VERSION ||
+    !raceId ||
+    !stationIdentifier ||
+    !secret
+  ) {
+    return null;
+  }
+  return { version, raceId, stationIdentifier, secret };
+}

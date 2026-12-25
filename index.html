@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#174a5b">
+    <meta name="robots" content="noindex,nofollow">
+    <title>Schnitzeljagd</title>
+    <link rel="manifest" href="./manifest.webmanifest">
+    <link rel="stylesheet" href="./styles.css">
+  </head>
+  <body>
+    <header class="site-header">
+      <p class="site-title">Schnitzeljagd</p>
+      <nav aria-label="Rechtliche Informationen">
+        <a href="./admin.html">Administration</a>
+        <a href="./privacy.html">Datenschutz</a>
+        <a href="./imprint.html">Impressum</a>
+      </nav>
+    </header>
+    <main id="main-content">
+      <section aria-labelledby="app-heading">
+        <h1 id="app-heading">Schnitzeljagd PWA</h1>
+        <p id="status" role="status" aria-live="polite">Konfiguration wird geladen…</p>
+        <div id="race-details" hidden>
+          <h2 id="race-name"></h2>
+          <p id="station-count"></p>
+        </div>
+      </section>
+    </main>
+    <noscript>
+      <p>Diese Anwendung benötigt JavaScript.</p>
+    </noscript>
+    <script type="module" src="./src/app.js"></script>
+  </body>
+</html>
