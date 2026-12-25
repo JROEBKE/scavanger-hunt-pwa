@@ -1,49 +1,49 @@
 {
   "schemaVersion": "1.0",
-  "raceId": "r_a_EvfFB9FCWziSAW21macA",
+  "raceId": "r_qpTjzf8HgaDmO6LbzGhKcw",
   "name": "Beispiel-Schnitzeljagd A",
   "isSample": false,
   "maxDurationMinutes": 5,
   "stations": [
     {
-      "id": "start_rO6TmLX6BUU8Zl7Fu75Ddg",
+      "id": "start_3Yf-GdiFEifXblxdR2vvGg",
       "kind": "start",
       "number": 0,
       "name": "Start",
       "description": "Beginne hier die Beispielrunde.",
-      "secretCommitment": "ca34c6201a7b0b1bed5f2b36ff4d6381746efaa4e0796ca2c430fa8cf446be62"
+      "secretCommitment": "3ad986c05258dd57cd88cba3304d1707e09e58f158cbc0024b1b6d39d4de6463"
     },
     {
-      "id": "station_xTFJHyPgE5OiHd5QSFzR1Q",
+      "id": "station_CPp0jsocvcFpQwwC-c1mqQ",
       "kind": "station",
       "number": 1,
       "name": "Station 1",
       "description": "Dies ist eine beispielhafte Station.",
-      "secretCommitment": "17be64c135c168fb9862cb93bcac399ec1af1b124668181ddd6ad4e771a8e7c7"
+      "secretCommitment": "f55f83a8e404d4642bf826c22c6d2d57c748d55a62b7000c06d8b878067c2e04"
     },
     {
-      "id": "station_Iw2pPlRnehtzVtiD-BkWIA",
+      "id": "station_BBSI_W3DXchNotL1D6jDPw",
       "kind": "station",
       "number": 2,
       "name": "Station 2",
       "description": "",
-      "secretCommitment": "6d681f973bdc0a93aeda39cae99d8d0115a9c02f47769f1feb3ae7f61ff70485"
+      "secretCommitment": "f66e9ad07076a4864f07b01db9b674750f366eee75485aa5223cd2a2c9854612"
     },
     {
-      "id": "station_wShD7jqfpoMvox8nlmn7cw",
+      "id": "station_pvAy0dNWre6uDgF0-djL9g",
       "kind": "station",
       "number": 3,
       "name": "Station 3",
       "description": "Lore ipsum sum",
-      "secretCommitment": "23d2fb148aabe952ed17f77d68c680ddcdc77693339f7f14c023fec7350ca9a1"
+      "secretCommitment": "c328f5590b29c9f83d5611a77456495afd5d6ef4fa56d2384945b628f3d5c43f"
     },
     {
-      "id": "finish_Lth8srFlC8dp91tJn19xZA",
+      "id": "finish_kL20AlCwOGD0AxS_q1fUWw",
       "kind": "finish",
       "number": 4,
       "name": "Ziel",
       "description": "Hier endet die Beispielrunde.",
-      "secretCommitment": "0aceae119c9738c6cff7f26a420f23a64329d926d7e3ebd5da1ea275c598956a"
+      "secretCommitment": "c9c615b81207f0ff784d20155946520be8a4774837a7b697cb160c3bff818d09"
     }
   ]
 }
