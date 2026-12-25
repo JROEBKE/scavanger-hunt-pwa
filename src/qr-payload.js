@@ -41,13 +41,28 @@ export function createQrPayloadUrl({
 }
 
 export function parseQrPayloadUrl(payload) {
-  const url = new URL(payload);
+  if (typeof payload !== "string") {
+    return null;
+  }
+
+  let url;
+  try {
+    url = new URL(payload);
+  } catch {
+    return null;
+  }
+
   const version = Number(url.searchParams.get("v"));
   const raceId = url.searchParams.get("race");
   const stationIdentifier = url.searchParams.get("station");
-  const secret = new URL(payload).hash.startsWith("#secret=")
-    ? decodeURIComponent(new URL(payload).hash.slice("#secret=".length))
-    : null;
+  let secret = null;
+  if (url.hash.startsWith("#secret=")) {
+    try {
+      secret = decodeURIComponent(url.hash.slice("#secret=".length));
+    } catch {
+      return null;
+    }
+  }
 
   if (
     version !== QR_PAYLOAD_VERSION ||

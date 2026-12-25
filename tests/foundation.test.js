@@ -40,6 +40,18 @@ test("administration exposes Phase 2B generation and downloads", async () => {
   assert.match(html, /Noch keine Schnitzeljagd generiert/);
 });
 
+test("participant page exposes minimal race engine status elements", async () => {
+  const html = await readFile(
+    new URL("../index.html", import.meta.url),
+    "utf8"
+  );
+  assert.match(html, /id="participant-race-id"/);
+  assert.match(html, /id="participant-status"/);
+  assert.match(html, /id="completed-count"/);
+  assert.match(html, /id="elapsed-duration"/);
+  assert.match(html, /id="reset-race"/);
+});
+
 test("race name is a visible editable text input in administration UI", async () => {
   const html = await readFile(
     new URL("../admin.html", import.meta.url),
@@ -57,7 +69,7 @@ test("service worker cache is versioned and activates immediately", async () => 
     new URL("../sw.js", import.meta.url),
     "utf8"
   );
-  assert.match(serviceWorker, /schnitzeljagd-shell-v3/);
+  assert.match(serviceWorker, /schnitzeljagd-shell-v4/);
   assert.match(serviceWorker, /skipWaiting/);
   assert.match(serviceWorker, /clients\.claim/);
   assert.match(serviceWorker, /network-first|fetch\(event\.request\)/);
