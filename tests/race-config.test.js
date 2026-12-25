@@ -46,7 +46,7 @@ test("config rejects raw station secrets", async () => {
 
 test("matching race ID succeeds", async () => {
   const config = await loadExampleConfig();
-  assert.equal(raceIdMatchesConfig("example-race-2026", config), true);
+  assert.equal(raceIdMatchesConfig(config.raceId, config), true);
 });
 
 test("wrong race ID is rejected", async () => {

@@ -12,6 +12,7 @@ import {
   resetParticipantSession
 } from "./participant-store.js";
 import { validateStoredSession, calculateElapsed } from "./race-state.js";
+import { createElapsedTicker, syncElapsedTicker } from "./elapsed-ticker.js";
 
 const status = document.querySelector("#status");
 const raceDetails = document.querySelector("#race-details");
@@ -25,6 +26,11 @@ const resetRaceButton = document.querySelector("#reset-race");
 
 let activeSession = null;
 let publishedConfig = null;
+const elapsedTicker = createElapsedTicker({
+  onTick: (elapsedMs) => {
+    elapsedDuration.textContent = `Verstrichene Zeit: ${formatDuration(elapsedMs)}`;
+  }
+});
 
 function formatDuration(milliseconds) {
   const totalSeconds = Math.max(0, Math.floor(milliseconds / 1000));
@@ -38,6 +44,7 @@ function formatDuration(milliseconds) {
 
 function renderParticipantSession() {
   if (!activeSession) {
+    elapsedTicker.stop();
     raceDetails.hidden = true;
     resetRaceButton.hidden = true;
     return;
@@ -55,11 +62,13 @@ function renderParticipantSession() {
   completedCount.textContent =
     `Abgeschlossene Stationen: ${activeSession.completedStations.length}`;
 
-  const elapsedTimestamp = activeSession.finishTimestamp ?? Date.now();
+  const elapsedMs = activeSession.status === "completed" &&
+    Number.isFinite(activeSession.totalElapsedMs)
+    ? activeSession.totalElapsedMs
+    : calculateElapsed(activeSession.startTimestamp, Date.now());
   elapsedDuration.textContent =
-    `Verstrichene Zeit: ${formatDuration(
-      calculateElapsed(activeSession.startTimestamp, elapsedTimestamp)
-    )}`;
+    `Verstrichene Zeit: ${formatDuration(elapsedMs)}`;
+  syncElapsedTicker(elapsedTicker, activeSession);
   resetRaceButton.hidden = false;
 }
 
@@ -108,8 +117,8 @@ async function processUrlPayload() {
         timestamp: Date.now()
       });
       if (result.changed) {
+        await saveParticipantSession(result.session);
         activeSession = result.session;
-        await saveParticipantSession(activeSession);
       }
       if (parsed.stationIdentifier === activeSession.configuration.stations.find(
         (station) => station.kind === "start"
@@ -136,8 +145,8 @@ async function processUrlPayload() {
       existingSession: null,
       timestamp: Date.now()
     });
+    await saveParticipantSession(result.session);
     activeSession = result.session;
-    await saveParticipantSession(activeSession);
     status.textContent = "Schnitzeljagd gestartet.";
     renderParticipantSession();
     return true;
@@ -192,6 +201,7 @@ resetRaceButton.addEventListener("click", async () => {
   try {
     await resetParticipantSession();
     activeSession = null;
+    elapsedTicker.stop();
     raceDetails.hidden = true;
     status.textContent =
       "Lokale Schnitzeljagd zurückgesetzt. Scanne den START-QR-Code für einen neuen Lauf.";

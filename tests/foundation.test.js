@@ -69,7 +69,7 @@ test("service worker cache is versioned and activates immediately", async () => 
     new URL("../sw.js", import.meta.url),
     "utf8"
   );
-  assert.match(serviceWorker, /schnitzeljagd-shell-v4/);
+  assert.match(serviceWorker, /schnitzeljagd-shell-v5/);
   assert.match(serviceWorker, /skipWaiting/);
   assert.match(serviceWorker, /clients\.claim/);
   assert.match(serviceWorker, /network-first|fetch\(event\.request\)/);

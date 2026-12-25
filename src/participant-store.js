@@ -3,13 +3,13 @@ const DATABASE_VERSION = 1;
 const STORE_NAME = "race-sessions";
 const SESSION_KEY = "active";
 
-function openDatabase() {
-  if (!globalThis.indexedDB) {
+function openDatabase(indexedDBApi = globalThis.indexedDB) {
+  if (!indexedDBApi) {
     return Promise.reject(new Error("IndexedDB ist in diesem Browser nicht verfügbar."));
   }
 
   return new Promise((resolve, reject) => {
-    const request = indexedDB.open(DATABASE_NAME, DATABASE_VERSION);
+    const request = indexedDBApi.open(DATABASE_NAME, DATABASE_VERSION);
     request.onupgradeneeded = () => {
       const database = request.result;
       if (!database.objectStoreNames.contains(STORE_NAME)) {
@@ -21,8 +21,8 @@ function openDatabase() {
   });
 }
 
-export async function loadParticipantSession() {
-  const database = await openDatabase();
+export async function loadParticipantSession(indexedDBApi = globalThis.indexedDB) {
+  const database = await openDatabase(indexedDBApi);
   return new Promise((resolve, reject) => {
     const transaction = database.transaction(STORE_NAME, "readonly");
     const request = transaction.objectStore(STORE_NAME).get(SESSION_KEY);
@@ -31,8 +31,11 @@ export async function loadParticipantSession() {
   });
 }
 
-export async function saveParticipantSession(session) {
-  const database = await openDatabase();
+export async function saveParticipantSession(
+  session,
+  indexedDBApi = globalThis.indexedDB
+) {
+  const database = await openDatabase(indexedDBApi);
   return new Promise((resolve, reject) => {
     const transaction = database.transaction(STORE_NAME, "readwrite");
     transaction.objectStore(STORE_NAME).put(session, SESSION_KEY);
@@ -42,8 +45,8 @@ export async function saveParticipantSession(session) {
   });
 }
 
-export async function resetParticipantSession() {
-  const database = await openDatabase();
+export async function resetParticipantSession(indexedDBApi = globalThis.indexedDB) {
+  const database = await openDatabase(indexedDBApi);
   return new Promise((resolve, reject) => {
     const transaction = database.transaction(STORE_NAME, "readwrite");
     transaction.objectStore(STORE_NAME).delete(SESSION_KEY);

@@ -15,6 +15,16 @@ import {
   createRaceSession,
   validateStoredSession
 } from "../src/race-state.js";
+import { generateRaceSnapshot } from "../src/race-generation.js";
+import {
+  createElapsedTicker,
+  syncElapsedTicker
+} from "../src/elapsed-ticker.js";
+import {
+  loadParticipantSession,
+  resetParticipantSession,
+  saveParticipantSession
+} from "../src/participant-store.js";
 
 async function createTestConfig() {
   const startSecret = "start-secret";
@@ -280,4 +290,197 @@ test("stored session validation preserves configuration snapshot", () => {
 test("QR payload parser rejects malformed payloads", () => {
   assert.equal(parseQrPayloadUrl("https://example.org/index.html"), null);
   assert.equal(parseQrPayloadUrl("https://example.org/index.html?v=1&race=x"), null);
+});
+
+test("elapsed ticker updates from persisted start time without scans", () => {
+  let now = 1000;
+  let intervalCallback;
+  let intervalCount = 0;
+  const cleared = [];
+  const elapsedValues = [];
+  const ticker = createElapsedTicker({
+    now: () => now,
+    onTick: (elapsed) => elapsedValues.push(elapsed),
+    setIntervalImpl(callback, intervalMs) {
+      assert.equal(intervalMs, 1000);
+      intervalCount += 1;
+      intervalCallback = callback;
+      return intervalCount;
+    },
+    clearIntervalImpl(handle) {
+      cleared.push(handle);
+    }
+  });
+
+  const restoredPersistedStartTime = 500;
+  assert.equal(ticker.start(restoredPersistedStartTime), true);
+  assert.equal(ticker.start(restoredPersistedStartTime), false);
+  now = 2500;
+  intervalCallback();
+
+  assert.deepEqual(elapsedValues, [500, 2000]);
+  assert.equal(intervalCount, 1);
+  ticker.stop();
+  assert.deepEqual(cleared, [1]);
+});
+
+test("elapsed ticker stops when race is completed", () => {
+  let callback;
+  let cleared = 0;
+  const elapsed = [];
+  const ticker = createElapsedTicker({
+    now: () => 3000,
+    onTick: (value) => elapsed.push(value),
+    setIntervalImpl(value) {
+      callback = value;
+      return 4;
+    },
+    clearIntervalImpl() {
+      cleared += 1;
+    }
+  });
+  const runningSession = { status: "running", startTimestamp: 1000 };
+  syncElapsedTicker(ticker, runningSession);
+  assert.equal(ticker.running, true);
+
+  syncElapsedTicker(ticker, {
+    ...runningSession,
+    status: "completed",
+    finishTimestamp: 3000,
+    totalElapsedMs: 2000
+  });
+  assert.equal(ticker.running, false);
+  assert.equal(cleared, 1);
+  const priorUpdates = elapsed.length;
+  callback();
+  assert.equal(elapsed.length, priorUpdates);
+});
+
+test("Phase 2B generated START and station QR codes complete only after all stations", async () => {
+  const sourceDraft = {
+    name: "Generated compatibility race",
+    maxDurationMinutes: null,
+    stations: [
+      { kind: "start", name: "Start", description: "" },
+      { kind: "station", name: "Station 1", description: "" },
+      { kind: "station", name: "Station 2", description: "" },
+      { kind: "finish", name: "Ziel", description: "" }
+    ]
+  };
+  const snapshot = await generateRaceSnapshot({
+    draft: sourceDraft,
+    applicationUrl: "https://example.org/scavanger-hunt-pwa/"
+  });
+  const start = snapshot.qrArtifacts.find((artifact) => artifact.station.kind === "start");
+  const intermediate = snapshot.qrArtifacts.filter((artifact) => artifact.station.kind === "station");
+  const finish = snapshot.qrArtifacts.find((artifact) => artifact.station.kind === "finish");
+
+  let result = await processStartQr({
+    payload: start.payload,
+    config: snapshot.config,
+    timestamp: 1000
+  });
+  let session = result.session;
+
+  await assert.rejects(
+    processStationQr({
+      payload: finish.payload,
+      session,
+      timestamp: 2000
+    }),
+    (error) => error instanceof RaceEngineError && error.code === "finish-before-stations"
+  );
+  assert.equal(session.status, "running");
+  assert.equal(session.completedStations.includes(finish.station.id), false);
+
+  for (const [index, artifact] of intermediate.entries()) {
+    result = await processStationQr({
+      payload: artifact.payload,
+      session,
+      timestamp: 3000 + index * 1000
+    });
+    session = result.session;
+  }
+  result = await processStationQr({
+    payload: finish.payload,
+    session,
+    timestamp: 5000
+  });
+  session = result.session;
+
+  assert.equal(session.status, "completed");
+  assert.equal(
+    session.completedStations.length,
+    intermediate.length + 1
+  );
+  assert.equal(
+    intermediate.every((artifact) =>
+      session.completedStations.includes(artifact.station.id)
+    ),
+    true
+  );
+  assert.equal(session.completedStations.includes(start.station.id), false);
+  assert.equal(session.completedStations.includes(finish.station.id), true);
+  assert.equal(session.scans.at(-1).stationId, finish.station.id);
+  assert.equal(session.totalElapsedMs, 4000);
+});
+
+test("completed state persists and survives session restoration in IndexedDB", async () => {
+  const values = new Map();
+  const objectStoreNames = new Set();
+  const indexedDBApi = {
+    open() {
+      const request = {};
+      queueMicrotask(() => {
+        const database = {
+          objectStoreNames: {
+            contains: (name) => objectStoreNames.has(name)
+          },
+          createObjectStore(name) {
+            objectStoreNames.add(name);
+          },
+          transaction() {
+            const transaction = {};
+            transaction.objectStore = () => ({
+              get(key) {
+                const getRequest = {};
+                queueMicrotask(() => {
+                  getRequest.result = values.get(key);
+                  getRequest.onsuccess?.();
+                });
+                return getRequest;
+              },
+              put(value, key) {
+                values.set(key, structuredClone(value));
+                queueMicrotask(() => transaction.oncomplete?.());
+              },
+              delete(key) {
+                values.delete(key);
+                queueMicrotask(() => transaction.oncomplete?.());
+              }
+            });
+            return transaction;
+          }
+        };
+        request.result = database;
+        request.onsuccess?.();
+      });
+      return request;
+    }
+  };
+
+  const fixture = await createTestConfig();
+  const session = createRaceSession(fixture.config, 1000);
+  session.status = "completed";
+  session.finishTimestamp = 5000;
+  session.totalElapsedMs = 4000;
+
+  await saveParticipantSession(session, indexedDBApi);
+  const restored = await loadParticipantSession(indexedDBApi);
+  assert.equal(restored.status, "completed");
+  assert.equal(restored.totalElapsedMs, 4000);
+  assert.equal(restored.configuration.raceId, fixture.config.raceId);
+
+  await resetParticipantSession(indexedDBApi);
+  assert.equal(await loadParticipantSession(indexedDBApi), null);
 });
