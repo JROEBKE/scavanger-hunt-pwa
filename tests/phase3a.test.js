@@ -423,6 +423,14 @@ test("Phase 2B generated START and station QR codes complete only after all stat
   assert.equal(session.completedStations.includes(finish.station.id), true);
   assert.equal(session.scans.at(-1).stationId, finish.station.id);
   assert.equal(session.totalElapsedMs, 4000);
+  await assert.rejects(
+    processStationQr({
+      payload: intermediate[0].payload,
+      session,
+      timestamp: 6000
+    }),
+    (error) => error instanceof RaceEngineError && error.code === "completed"
+  );
 });
 
 test("completed state persists and survives session restoration in IndexedDB", async () => {
