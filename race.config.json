@@ -1,30 +1,49 @@
 {
   "schemaVersion": "1.0",
-  "raceId": "example-race-2026",
-  "name": "Beispiel-Schnitzeljagd",
-  "isSample": true,
-  "maxDurationMinutes": null,
+  "raceId": "r_a_EvfFB9FCWziSAW21macA",
+  "name": "Beispiel-Schnitzeljagd A",
+  "isSample": false,
+  "maxDurationMinutes": 5,
   "stations": [
     {
-      "id": "start",
+      "id": "start_rO6TmLX6BUU8Zl7Fu75Ddg",
       "kind": "start",
+      "number": 0,
       "name": "Start",
       "description": "Beginne hier die Beispielrunde.",
-      "secretCommitment": "0000000000000000000000000000000000000000000000000000000000000000"
+      "secretCommitment": "ca34c6201a7b0b1bed5f2b36ff4d6381746efaa4e0796ca2c430fa8cf446be62"
     },
     {
-      "id": "station-1",
+      "id": "station_xTFJHyPgE5OiHd5QSFzR1Q",
       "kind": "station",
+      "number": 1,
       "name": "Station 1",
       "description": "Dies ist eine beispielhafte Station.",
-      "secretCommitment": "1111111111111111111111111111111111111111111111111111111111111111"
+      "secretCommitment": "17be64c135c168fb9862cb93bcac399ec1af1b124668181ddd6ad4e771a8e7c7"
     },
     {
-      "id": "finish",
+      "id": "station_Iw2pPlRnehtzVtiD-BkWIA",
+      "kind": "station",
+      "number": 2,
+      "name": "Station 2",
+      "description": "",
+      "secretCommitment": "6d681f973bdc0a93aeda39cae99d8d0115a9c02f47769f1feb3ae7f61ff70485"
+    },
+    {
+      "id": "station_wShD7jqfpoMvox8nlmn7cw",
+      "kind": "station",
+      "number": 3,
+      "name": "Station 3",
+      "description": "Lore ipsum sum",
+      "secretCommitment": "23d2fb148aabe952ed17f77d68c680ddcdc77693339f7f14c023fec7350ca9a1"
+    },
+    {
+      "id": "finish_Lth8srFlC8dp91tJn19xZA",
       "kind": "finish",
+      "number": 4,
       "name": "Ziel",
       "description": "Hier endet die Beispielrunde.",
-      "secretCommitment": "2222222222222222222222222222222222222222222222222222222222222222"
+      "secretCommitment": "0aceae119c9738c6cff7f26a420f23a64329d926d7e3ebd5da1ea275c598956a"
     }
   ]
 }
